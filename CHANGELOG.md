@@ -59,13 +59,13 @@ This file covers two forks:
 
 * **readme:** add My Home Assistant HACS and setup buttons ([2849646](https://github.com/fulviofreitas/homeassistant-eero/commit/28496461835bef247bd6a06e346ea882829934bb))
 
-## [2.2.1](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.2.0...v2.2.1) (2026-10-20)
+## [2.2.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.0...v2.2.1) (2026-10-20)
 
 
 ### Bug Fixes
 
-* **init:** keep devices another configured network still wants ([620ef05](https://github.com/fulviofreitas/home-assistant-eero/commit/620ef052648a98cc8ecf588c48675ba2e9731f0c))
-* **services:** match target_network and target_profile IDs as strings ([56a174d](https://github.com/fulviofreitas/home-assistant-eero/commit/56a174d549e91656fc62d15d93c6a649db59d1a7))
+* **init:** keep devices another configured network still wants ([620ef05](https://github.com/fulviofreitas/homeassistant-eero/commit/620ef052648a98cc8ecf588c48675ba2e9731f0c))
+* **services:** match target_network and target_profile IDs as strings ([56a174d](https://github.com/fulviofreitas/homeassistant-eero/commit/56a174d549e91656fc62d15d93c6a649db59d1a7))
 
 - With two or more networks configured, setup no longer removes each
   network's eeros, profiles, backup networks and clients from the device
@@ -79,7 +79,7 @@ This file covers two forks:
   IDs in `eero.set_blocked_apps`, and to a network or profile whose name is
   only digits.
 
-## [2.2.0](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.1.2...v2.2.0) (2026-10-20)
+## [2.2.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.1.2...v2.2.0) (2026-10-20)
 
 ### Features
 
@@ -109,7 +109,7 @@ This file covers two forks:
   a burst, at the polling interval). With the WAN sensors disabled they
   behave as before.
 
-## [2.1.2](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.1.1...v2.1.2) (2026-10-19)
+## [2.1.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.1.1...v2.1.2) (2026-10-19)
 
 ### Changes
 
@@ -120,7 +120,7 @@ This file covers two forks:
   content filters, Smart Queue Management and Thread switches keep sending
   their own requests until eero-api has verified methods for them.
 
-## [2.1.1](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.1.0...v2.1.1) (2026-10-12)
+## [2.1.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.1.0...v2.1.1) (2026-10-12)
 
 ### Fixes
 
@@ -131,7 +131,7 @@ This file covers two forks:
   network per scan interval. Profile and eero client counts were already
   correct.
 
-## [2.1.0](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.0.1...v2.1.0) (2026-10-12)
+## [2.1.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.0.1...v2.1.0) (2026-10-12)
 
 ### Changes
 
@@ -148,7 +148,7 @@ This file covers two forks:
   eero-api and checks the exact request each one sends, so an eero-api
   upgrade that changes a request is caught before release.
 
-## [2.0.1](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.0.0...v2.0.1) (2026-10-09)
+## [2.0.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.0.0...v2.0.1) (2026-10-09)
 
 ### Fixes
 
@@ -161,7 +161,7 @@ This file covers two forks:
 - The whole integration is type-checked in mypy's strict mode. No behaviour
   change is intended.
 
-## [2.0.0](https://github.com/fulviofreitas/home-assistant-eero/releases/tag/v2.0.0) (2026-10-09)
+## [2.0.0](https://github.com/fulviofreitas/homeassistant-eero/releases/tag/v2.0.0) (2026-10-09)
 
 The integration now uses the [`eero-api`](https://pypi.org/project/eero-api/)
 package instead of its own `requests` client, and splits polling into three
