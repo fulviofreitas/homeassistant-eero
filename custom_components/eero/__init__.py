@@ -622,8 +622,16 @@ async def async_update_listener(hass: HomeAssistant, config_entry: EeroConfigEnt
     persisted itself is the one the running hub already holds, so it is the one
     change that needs no reload; a token that arrived from the reauth flow does
     not match, and does.
+
+    An entry whose setup is still forwarding its platforms counts too: its
+    runtime is in place and this listener is registered, so a flow that
+    finishes in that window leaves the reload to it. The reload waits for the
+    setup to finish.
     """
-    if config_entry.state is not ConfigEntryState.LOADED:
+    if config_entry.state not in (
+        ConfigEntryState.LOADED,
+        ConfigEntryState.SETUP_IN_PROGRESS,
+    ):
         return
     runtime: EeroRuntime = config_entry.runtime_data
     if (

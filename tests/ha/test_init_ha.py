@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
 
 import pytest
 
 from eero.exceptions import EeroAuthenticationException, EeroException, EeroRateLimitException
+from homeassistant.config_entries import ConfigEntryState
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.eero.const import (
@@ -834,6 +836,45 @@ async def test_token_persistence_updates_entry_without_reload(hass, sdk_factory)
     assert reloads == 0
 
 
+async def test_token_persistence_does_not_overwrite_a_token_from_a_flow(
+    hass, sdk_factory
+) -> None:
+    """A poll in flight while a flow stores a new token must not clobber it.
+
+    The old hub's SDK has refreshed its own token, but the entry no longer
+    holds the token that hub knew, so the write-back is skipped.
+    """
+    sdk = sdk_factory()
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry.runtime_data
+    # The update listener would reload the entry for a changed token; keep the
+    # running hub in place so the comparison below is the only thing under test.
+    hass.config_entries.async_reload = AsyncMock()
+
+    # What a flow does: store a new session's token...
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "user_token": "FLOW-TOKEN"}
+    )
+    # ...while the old hub's poll sees its SDK having refreshed the old session.
+    sdk.auth.token = "REFRESHED-OLD-TOKEN"
+
+    await runtime.async_persist_token()
+
+    assert entry.data["user_token"] == "FLOW-TOKEN"
+    assert runtime.hub.user_token == "OLD-TOKEN"
+
+    # Once the entry holds the hub's own token again, rotation persists as usual.
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "user_token": "OLD-TOKEN"}
+    )
+    await runtime.async_persist_token()
+
+    assert entry.data["user_token"] == "REFRESHED-OLD-TOKEN"
+    assert runtime.hub.user_token == "REFRESHED-OLD-TOKEN"
+
+
 async def test_new_client_gets_entities_without_a_reload(hass, sdk_factory) -> None:
     """A client that joins after setup gets entities on the next fast-tier poll.
 
@@ -1356,3 +1397,27 @@ async def test_setup_copes_with_a_registered_device_that_has_no_model(
 
     assert entry.state is ConfigEntryState.LOADED
     assert er.async_get(hass).async_get(entity.entity_id) is not None
+
+
+async def test_a_flow_token_arriving_while_setup_finishes_still_reloads(
+    hass, sdk_factory
+) -> None:
+    """The listener is registered before the platforms are forwarded.
+
+    A flow that finishes in that window leaves the reload to the listener, so
+    the listener must not ignore the entry for not being LOADED yet.
+    """
+    sdk_factory()
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    hass.config_entries.async_reload = AsyncMock()
+    entry.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "user_token": "FLOW-TOKEN"}
+    )
+    await hass.async_block_till_done()
+
+    hass.config_entries.async_reload.assert_awaited_once_with(entry.entry_id)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
