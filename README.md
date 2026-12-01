@@ -51,7 +51,7 @@ Several networks on one account are supported, and so are several accounts (one 
 ## Prerequisites
 
 - Home Assistant **2026.8.0** or newer.
-- An eero account that signs in with an email address or a phone number (SMS), not with Amazon. Any admin of the network works, so you can create a separate account for Home Assistant and add it as an admin from the eero app.
+- An eero account that signs in with an email address or a phone number (SMS), not with Amazon. Any admin of the network works, so you can create a separate account for Home Assistant and add it as an admin from the eero app. To move an existing setup to it, use **Reconfigure** > **Change account**.
 - Internet access from Home Assistant: all data comes from the eero cloud.
 
 ## Installation
@@ -184,7 +184,27 @@ All parameters, defaults and limits are those listed under [Setup parameters](#s
 
 ### Reconfigure
 
-From the integration's menu (three dots), **Reconfigure** changes only the polling interval, polling timeout and saved responses, with the same defaults and limits as the advanced options, then reloads the integration.
+From the integration's menu (three dots), **Reconfigure** offers two items.
+
+**Polling settings** changes the polling interval, polling timeout and saved responses, with the same defaults and limits as the advanced options, then reloads the integration.
+
+**Change account** moves the entry to a different eero account. Devices, entities, their names and history are kept, because they are keyed by network, eero and client IDs, not by the account. To use it:
+
+1. Choose **Reconfigure** > **Change account**.
+2. Enter the login (email or SMS phone number) of the new account.
+3. Enter the code eero sends to it.
+
+The new account must be an admin of the networks this entry is configured for. The outcome depends on what it can see:
+
+| Case | Result |
+| --- | --- |
+| It sees all configured networks | The entry switches to the new account and reloads. |
+| It sees only some of them | A confirmation names the networks it cannot see. If you confirm, they stay configured but become unavailable (see "Network *network* is unavailable" under [Troubleshooting](#troubleshooting)). Deselect them in **Configure**, or switch back to the previous account. |
+| It sees none of them | Refused. Nothing changes. |
+| It is already set up as another entry | Refused. |
+| It is the account the entry already uses | Allowed. It only renews the session. |
+
+The integration does not sign the previous account out. If it was used only for Home Assistant, remove it as an admin in the eero app.
 
 ## Data updates
 
@@ -543,7 +563,7 @@ automation:
 
 **Description:** the eero session expired or was revoked (for example after signing out of all sessions in the eero app).
 
-**Resolution:** open the notice (or **Settings** > **Devices & services** > **eero**), start the re-authentication, and enter the login and the code eero sends. It must be the same account the entry was set up with; another account is refused with "The verified account is not the account this entry was set up with".
+**Resolution:** open the notice (or **Settings** > **Devices & services** > **eero**), start the re-authentication, and enter the login and the code eero sends. It must be the same account the entry was set up with; another account is refused with "The verified account is not the account this entry was set up with. To use a different account, choose Reconfigure, then Change account."
 
 ### A Repairs issue appears
 
@@ -594,7 +614,7 @@ On the integration page, open the menu and select **Download diagnostics**. The 
 
 ### Save API responses
 
-For problems with a particular API response, turn on **Save redacted server responses** in **Reconfigure** or the advanced options. Responses are written to `config/.storage/eero_responses/`, with secrets redacted and login exchanges left out. Turn it off again when done.
+For problems with a particular API response, turn on **Save redacted server responses** in **Reconfigure** > **Polling settings** or the advanced options. Responses are written to `config/.storage/eero_responses/`, with secrets redacted and login exchanges left out. Turn it off again when done.
 
 Report problems at the [issue tracker](https://github.com/fulviofreitas/homeassistant-eero/issues).
 

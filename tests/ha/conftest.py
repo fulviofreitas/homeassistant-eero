@@ -186,6 +186,8 @@ def config_flow_sdk_factory(monkeypatch):
             kwargs["sdk"] = sdk
             return RealEeroHub(**kwargs)
 
+        # config_flow also calls the static EeroHub.network_ids on the class.
+        patched_hub.network_ids = RealEeroHub.network_ids
         monkeypatch.setattr(eero_config_flow, "EeroHub", patched_hub)
         return sdk
 

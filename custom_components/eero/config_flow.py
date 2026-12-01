@@ -11,6 +11,7 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import EeroAccount, EeroException, EeroHub
@@ -34,6 +35,7 @@ from .schemas import (
     activity_from_input,
     activity_schema,
     code_schema,
+    empty_schema,
     labels,
     login_schema,
     miscellaneous_from_input,
@@ -114,6 +116,11 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.index = 0
         self.user_input: dict[str, Any] = {}
         self.reauth_login: str | None = None
+        # Change-account state, carried from the verify step to the confirm and apply.
+        self.account_login: str | None = None
+        self.account_name: str | None = None
+        self.account_unique_id: str | None = None
+        self.missing_networks: list[str] = []
 
     @property
     def config_title(self) -> str:
@@ -270,6 +277,11 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_scan_interval_timeout"
             else:
                 self.user_input.update(polling_from_input(user_input))
+                # Checked again: an existing entry may have been moved to
+                # this account (Reconfigure, Change account) since the verify
+                # step, and creating a second entry for it would replace that
+                # one.
+                self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title=self.config_title, data=self.user_input
                 )
@@ -281,6 +293,15 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer what can be reconfigured: the polling settings or the account."""
+        return self.async_show_menu(
+            step_id="reconfigure",
+            menu_options=["reconfigure_polling", "reconfigure_account"],
+        )
+
+    async def async_step_reconfigure_polling(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Let the user change polling interval, timeout and save-responses.
@@ -299,7 +320,7 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_scan_interval_timeout"
             else:
                 updates = polling_from_input(user_input)
-                return self.async_update_reload_and_abort(
+                return self._update_and_abort(
                     reconfigure_entry,
                     data_updates=updates,
                     options={**reconfigure_entry.options, **updates},
@@ -309,12 +330,174 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             reconfigure_entry.options, reconfigure_entry.data
         )
         return self.async_show_form(
-            step_id="reconfigure",
+            step_id="reconfigure_polling",
             data_schema=polling_schema(
                 replace(defaults, timeout=min(MAX_TIMEOUT, defaults.timeout))
             ),
             errors=errors,
         )
+
+    async def async_step_reconfigure_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Request a verification code for the account to move this entry to."""
+        errors: dict[str, str] = {}
+
+        if user_input:
+            self.api = EeroHub(session=async_get_clientsession(self.hass))
+            try:
+                await self.api.login(user_input[CONF_LOGIN])
+            except (EeroException, TimeoutError) as exception:
+                _LOGGER.error("Login failed: %s", type(exception).__name__)
+                errors["base"] = "invalid_login"
+            else:
+                self.account_login = user_input[CONF_LOGIN]
+                return await self.async_step_reconfigure_account_verify()
+
+        # Not pre-filled with the current login: the point is to enter another
+        # one. A failed attempt keeps what was typed.
+        return self.async_show_form(
+            step_id="reconfigure_account",
+            data_schema=login_schema((user_input or {}).get(CONF_LOGIN, NO_DEFAULT)),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure_account_verify(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Verify the code, then check the new account against the entry.
+
+        Devices and entities are keyed by network, eero and client IDs, never
+        by account, so moving the entry to another account keeps all of them.
+        """
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+
+        if user_input:
+            try:
+                account = await self.api.login_verify(user_input[CONF_CODE])
+            except (EeroException, TimeoutError) as exception:
+                _LOGGER.error("Verification failed: %s", type(exception).__name__)
+                errors["base"] = "invalid_code"
+            else:
+                # Fail closed on a response without an account ID, as reauth does.
+                if not (log_id := (account or {}).get("log_id")):
+                    _LOGGER.error("Verification response carried no account ID")
+                    errors["base"] = "invalid_code"
+                else:
+                    new_uid = log_id.lower()
+                    # Claim the account for this flow, so a setup flow for it
+                    # that is under way aborts this one (already_in_progress),
+                    # and one started later is aborted itself. Without the
+                    # claim, that setup flow would finish after the switch,
+                    # find this entry under its account ID and replace it.
+                    # Signing in again as the entry's own account is exempt:
+                    # a pending reauth flow holds that ID, and must not block
+                    # the manual re-login this then is.
+                    await self.async_set_unique_id(
+                        new_uid, raise_on_progress=new_uid != entry.unique_id
+                    )
+                    if self._account_is_taken(new_uid):
+                        return self.async_abort(reason="account_already_configured")
+
+                    configured = [
+                        str(network_id)
+                        for network_id in stored_setting(
+                            entry.options, entry.data, CONF_NETWORKS, []
+                        )
+                    ]
+                    # network_ids reads the account response the login already
+                    # fetched, so no further API request is needed.
+                    visible = {str(i) for i in EeroHub.network_ids(account)}
+                    missing = [i for i in configured if i not in visible]
+                    if configured and len(missing) == len(configured):
+                        return self.async_abort(reason="no_shared_networks")
+
+                    self.account_unique_id = new_uid
+                    self.account_name = account.get("name") or self.account_login
+                    self.missing_networks = missing
+                    if missing:
+                        return await self.async_step_reconfigure_account_confirm()
+                    return self._apply_account_change()
+
+        return self.async_show_form(
+            step_id="reconfigure_account_verify",
+            data_schema=code_schema((user_input or {}).get(CONF_CODE, NO_DEFAULT)),
+            description_placeholders={"login": str(self.account_login)},
+            errors=errors,
+        )
+
+    async def async_step_reconfigure_account_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name the configured networks the new account cannot see, then apply.
+
+        Nothing is pruned from the entry. The integration already copes with a
+        configured network that is no longer found (its entities turn
+        unavailable, a Repairs issue is raised, and Configure can deselect it),
+        so leaving them configured keeps the switch reversible.
+        """
+        if user_input is not None:
+            return self._apply_account_change()
+
+        device_registry = dr.async_get(self.hass)
+        names = []
+        for network_id in self.missing_networks:
+            device = device_registry.async_get_device(identifiers={(DOMAIN, network_id)})
+            names.append((device and (device.name_by_user or device.name)) or network_id)
+
+        return self.async_show_form(
+            step_id="reconfigure_account_confirm",
+            data_schema=empty_schema(),
+            description_placeholders={"networks": ", ".join(names)},
+        )
+
+    def _account_is_taken(self, unique_id: str) -> bool:
+        """Return True if another entry is already set up with this account.
+
+        Not _abort_if_unique_id_configured: it would trip on the entry being
+        reconfigured, and signing in again as its own account is allowed.
+        """
+        other = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, unique_id
+        )
+        return (
+            other is not None
+            and other.entry_id != self._get_reconfigure_entry().entry_id
+        )
+
+    def _apply_account_change(self) -> ConfigFlowResult:
+        """Write the new account's login, name and token, and its unique ID."""
+        # Checked again: the confirm form may have sat open while another
+        # entry took the account.
+        if self._account_is_taken(str(self.account_unique_id)):
+            return self.async_abort(reason="account_already_configured")
+        login = str(self.account_login)
+        return self._update_and_abort(
+            self._get_reconfigure_entry(),
+            unique_id=self.account_unique_id,
+            title=f"{self.account_name} ({login})",
+            data_updates={
+                CONF_LOGIN: login,
+                CONF_NAME: self.account_name,
+                CONF_USER_TOKEN: self.api.user_token,
+            },
+            reason="account_changed",
+        )
+
+    def _update_and_abort(self, entry: ConfigEntry, **updates: Any) -> ConfigFlowResult:
+        """Update the entry, make sure it gets reloaded, and finish the flow.
+
+        A loaded entry has an update listener (async_update_listener), which
+        reloads it when its options or its token changed; asking Home
+        Assistant for a second reload here is deprecated and breaks in
+        2026.12. An entry that is not loaded (its setup failed, e.g. on an
+        expired session) has no listener, so there the flow has to ask for the
+        reload itself, or the new token would sit unused until a restart.
+        """
+        if entry.update_listeners:
+            return self.async_update_and_abort(entry, **updates)
+        return self.async_update_reload_and_abort(entry, **updates)
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
@@ -368,16 +551,12 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 else:
                     await self.async_set_unique_id(log_id.lower())
                     self._abort_if_unique_id_mismatch(reason="wrong_account")
-                    return self.async_update_reload_and_abort(
+                    return self._update_and_abort(
                         self._get_reauth_entry(),
                         data_updates={
                             CONF_LOGIN: self.reauth_login,
                             CONF_USER_TOKEN: self.api.user_token,
                         },
-                        # This entry has an update listener, which owns the
-                        # reload. Asking for one here as well is deprecated and
-                        # breaks in Home Assistant 2026.12.
-                        reload_even_if_entry_is_unchanged=False,
                     )
 
         return self.async_show_form(

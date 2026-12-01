@@ -4,8 +4,12 @@
             "already_configured": "The desired network is already configured",
             "reauth_successful": "Re-authentication was successful",
             "reconfigure_successful": "The entry was reconfigured successfully",
-            "wrong_account": "The verified account is not the account this entry was set up with",
-            "cannot_connect": "Could not read the account's networks from the eero API. Try again later."
+            "wrong_account": "The verified account is not the account this entry was set up with. To use a different account, choose Reconfigure, then Change account.",
+            "cannot_connect": "Could not read the account's networks from the eero API. Try again later.",
+            "account_already_configured": "The new account is already set up in another entry",
+            "no_shared_networks": "The new account cannot see any of the networks this entry is configured for. Nothing was changed.",
+            "account_changed": "The entry now uses the new account",
+            "already_in_progress": "A setup or account change for this account is already in progress"
         },
         "error": {
             "invalid_code": "Invalid code",
@@ -129,6 +133,14 @@
                 "title": "Advanced options"
             },
             "reconfigure": {
+                "title": "Reconfigure Eero",
+                "description": "Choose what to change for this entry.",
+                "menu_options": {
+                    "reconfigure_polling": "Polling settings",
+                    "reconfigure_account": "Change account"
+                }
+            },
+            "reconfigure_polling": {
                 "data": {
                     "save_responses": "Save redacted server responses to .storage/eero_responses",
                     "scan_interval": "Polling interval",
@@ -141,6 +153,30 @@
                 },
                 "description": "Change the polling interval, polling timeout and save-responses setting for this entry. To change which networks or resources are set up, use the Configure option instead.",
                 "title": "Reconfigure Eero"
+            },
+            "reconfigure_account": {
+                "data": {
+                    "login": "Login (email or SMS phone number)"
+                },
+                "data_description": {
+                    "login": "The email address or SMS phone number (including country code) of the account to switch to."
+                },
+                "description": "Enter the login of the account this entry should use from now on. The new account must be an admin of the configured networks. Devices, entities and history are kept.",
+                "title": "Change Eero account"
+            },
+            "reconfigure_account_verify": {
+                "data": {
+                    "code": "Verification code"
+                },
+                "data_description": {
+                    "code": "The one-time code Eero texted or emailed to {login}."
+                },
+                "description": "Enter the verification code that was sent to {login}.",
+                "title": "Verify Eero account"
+            },
+            "reconfigure_account_confirm": {
+                "description": "The new account cannot see: {networks}. They stay configured but become unavailable. Deselect them in Configure, or switch back to the previous account.",
+                "title": "Some networks are not available"
             }
         }
     },
