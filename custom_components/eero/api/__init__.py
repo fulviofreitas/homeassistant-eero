@@ -221,7 +221,9 @@ class EeroHub:
 
         A premium or unavailable feature also raises a repair issue. A 404 or a
         403 does not: hardware without the feature answers 404, and an admin
-        without access to it 403, and neither is something to repair.
+        without access to it 403, and neither is something to repair. Any 403
+        counts, not only error.access.denied: an eero the cloud has no session
+        with answers its connections read with error.eero.missing.session.
         """
         try:
             return await self.call(request, name)
@@ -231,6 +233,11 @@ class EeroHub:
             unavailable = UnavailableFeature(network_id, feature, False)
         except (EeroNotFoundException, EeroAccessDeniedException):
             _LOGGER.debug("%s not readable on this network", feature)
+            return None
+        except EeroAPIException as error:
+            if error.status_code != 403:
+                raise
+            _LOGGER.debug("%s not readable on this network: %s", feature, error.error_code)
             return None
         if (found := _UNAVAILABLE.get()) is not None:
             found.append(unavailable)
