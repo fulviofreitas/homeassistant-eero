@@ -15,12 +15,21 @@ EeroHub.fetch_daily delegates here.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
+
+from eero.exceptions import EeroNetworkException, EeroTimeoutException
 
 from .util import backup_access_point_ok, premium_enabled
 
 if TYPE_CHECKING:
     from . import EeroHub, EeroUpdateConfig
+
+_LOGGER = logging.getLogger(__name__)
+
+# Transport failures that leave the backup reads out instead of failing the
+# whole tier: an unanswered backup endpoint must not block setup or a poll.
+_BACKUP_SKIPPABLE = (EeroTimeoutException, EeroNetworkException, TimeoutError)
 
 
 async def fetch_daily(
@@ -155,21 +164,32 @@ async def _read_backup(
         requirements=backup_access_point.get("requirements"),
     ):
         if premium_enabled(network, payload["features"]):
-            payload["backup_access_points"] = (
-                await hub.call_optional(
-                    hub.sdk.backup_access_points.list(network_id),
-                    f"/2.2/networks/{network_id}/backup_access_points",
-                    network_id,
-                    "backup_access_points",
+            try:
+                backup_access_points = (
+                    await hub.call_optional(
+                        hub.sdk.backup_access_points.list(network_id),
+                        f"/2.2/networks/{network_id}/backup_access_points",
+                        network_id,
+                        "backup_access_points",
+                    )
+                    or []
                 )
-                or []
-            )
-            payload["backup_internet"] = await hub.call_optional(
-                hub.sdk.backup.get_backup_internet(network_id),
-                f"/2.2/networks/{network_id}/backupinternet",
-                network_id,
-                "backup_internet",
-            )
+                backup_internet = await hub.call_optional(
+                    hub.sdk.backup.get_backup_internet(network_id),
+                    f"/2.2/networks/{network_id}/backupinternet",
+                    network_id,
+                    "backup_internet",
+                )
+            except _BACKUP_SKIPPABLE as exception:
+                # Leave both keys out: an empty list would read as "no backup
+                # access points" rather than "not read this time".
+                _LOGGER.warning(
+                    "Skipping the backup access point reads: %s",
+                    type(exception).__name__,
+                )
+                return
+            payload["backup_access_points"] = backup_access_points
+            payload["backup_internet"] = backup_internet
 
 
 async def _read_updates(

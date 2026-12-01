@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import pytest
 
-from eero.exceptions import EeroAuthenticationException
+from eero.exceptions import (
+    EeroAuthenticationException,
+    EeroNetworkException,
+    EeroTimeoutException,
+)
 from helpers import FakeSDK, build_hub, eero_api, fixture
 
 NETWORK_ID = "1234567"
@@ -156,6 +160,76 @@ async def test_backup_access_points_and_internet_fetched_when_premium_and_capabl
 
     assert daily["backup_access_points"] == [{"uuid": "bn1"}]
     assert daily["backup_internet"]["backup_internet_enabled"] is True
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        EeroTimeoutException("Request timed out"),
+        EeroNetworkException("Network error"),
+        TimeoutError(),
+    ],
+)
+@pytest.mark.parametrize(
+    "failing_route", ["backup_access_points.list", "backup.get_backup_internet"]
+)
+async def test_backup_reads_left_out_when_unanswered(exc, failing_route) -> None:
+    """A backup endpoint that times out or drops leaves the backup keys out, not the tier."""
+    routes = {
+        "entitlements.get_features": {"features": ["premium"]},
+        "updates.get_updates": {"preferred_update_hour": 3},
+        "reservations.get_reservations": [],
+        "forwards.get_forwards": [],
+        "security.get_fast_transition": {"fast_transition": False},
+        "backup_access_points.list": [{"uuid": "bn1"}],
+        "backup.get_backup_internet": {"backup_internet_enabled": True},
+    }
+    routes[failing_route] = exc
+    hub = build_hub(sdk=FakeSDK(routes))
+    network = {
+        "url": NETWORK_URL,
+        "capabilities": {
+            "backup_access_point": {"capable": True, "requirements": {"premium": True}},
+            "premium": {"capable": True},
+        },
+        "premium_status": "active",
+        "resources": {},
+    }
+    config = eero_api.EeroUpdateConfig(get_backup_access_points=True)
+
+    daily = await hub.fetch_daily(NETWORK_ID, network, config)
+
+    assert "backup_access_points" not in daily
+    assert "backup_internet" not in daily
+    assert daily["updates"]["preferred_update_hour"] == 3
+
+
+async def test_backup_reads_propagate_other_exceptions() -> None:
+    """Only transport failures are skipped; any other error still fails the tier."""
+    hub = build_hub(
+        sdk=FakeSDK(
+            {
+                "entitlements.get_features": {"features": ["premium"]},
+                "reservations.get_reservations": [],
+                "forwards.get_forwards": [],
+                "security.get_fast_transition": {"fast_transition": False},
+                "backup_access_points.list": eero_api.EeroException("boom"),
+            }
+        )
+    )
+    network = {
+        "url": NETWORK_URL,
+        "capabilities": {
+            "backup_access_point": {"capable": True, "requirements": {"premium": True}},
+            "premium": {"capable": True},
+        },
+        "premium_status": "active",
+        "resources": {},
+    }
+    config = eero_api.EeroUpdateConfig(get_backup_access_points=True)
+
+    with pytest.raises(eero_api.EeroException):
+        await hub.fetch_daily(NETWORK_ID, network, config)
 
 
 async def test_backup_access_points_skipped_when_not_premium() -> None:
