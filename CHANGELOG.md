@@ -47,6 +47,13 @@ This file covers two forks:
   IDs in `eero.set_blocked_apps`, and to a network or profile whose name is
   only digits.
 
+## [2.3.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.2...v2.3.0) (2026-12-01)
+
+
+### Features
+
+* **config-flow:** change the eero account from Reconfigure ([#32](https://github.com/fulviofreitas/homeassistant-eero/issues/32)) ([06c0836](https://github.com/fulviofreitas/homeassistant-eero/commit/06c0836260e45983c1dfd650f644ddc666b696df))
+
 ## [2.2.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.1...v2.2.2) (2026-10-23)
 
 
