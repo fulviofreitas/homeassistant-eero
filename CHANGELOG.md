@@ -11,7 +11,12 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.3.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.2...v2.3.0) (2026-12-01)
+
+
 ### Features
+
+* **config-flow:** change the eero account from Reconfigure ([#32](https://github.com/fulviofreitas/homeassistant-eero/issues/32)) ([06c0836](https://github.com/fulviofreitas/homeassistant-eero/commit/06c0836260e45983c1dfd650f644ddc666b696df))
 
 - **Reconfigure** is now a menu with two items: **Polling settings** (the
   previous Reconfigure form, unchanged) and **Change account**. Change
@@ -35,25 +40,6 @@ This file covers two forks:
   second reload when the entry's update listener already reloads it. That
   request is deprecated and breaks in Home Assistant 2026.12.
 
-- With two or more networks configured, setup no longer removes each
-  network's eeros, profiles, backup networks and clients from the device
-  registry. A device was dropped as soon as one network did not list it; it
-  is now dropped only when no configured network wants it. A client one
-  network excludes stays while another network includes it. With one
-  network nothing changes.
-- Actions targeted at a network by its ID now reach it. The ID was turned
-  into a number and never matched, so the action did nothing and reported
-  no error; naming the network worked. The same applied to `target_profile`
-  IDs in `eero.set_blocked_apps`, and to a network or profile whose name is
-  only digits.
-
-## [2.3.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.2...v2.3.0) (2026-12-01)
-
-
-### Features
-
-* **config-flow:** change the eero account from Reconfigure ([#32](https://github.com/fulviofreitas/homeassistant-eero/issues/32)) ([06c0836](https://github.com/fulviofreitas/homeassistant-eero/commit/06c0836260e45983c1dfd650f644ddc666b696df))
-
 ## [2.2.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.1...v2.2.2) (2026-10-23)
 
 
@@ -73,6 +59,18 @@ This file covers two forks:
 
 * **init:** keep devices another configured network still wants ([620ef05](https://github.com/fulviofreitas/home-assistant-eero/commit/620ef052648a98cc8ecf588c48675ba2e9731f0c))
 * **services:** match target_network and target_profile IDs as strings ([56a174d](https://github.com/fulviofreitas/home-assistant-eero/commit/56a174d549e91656fc62d15d93c6a649db59d1a7))
+
+- With two or more networks configured, setup no longer removes each
+  network's eeros, profiles, backup networks and clients from the device
+  registry. A device was dropped as soon as one network did not list it; it
+  is now dropped only when no configured network wants it. A client one
+  network excludes stays while another network includes it. With one
+  network nothing changes.
+- Actions targeted at a network by its ID now reach it. The ID was turned
+  into a number and never matched, so the action did nothing and reported
+  no error; naming the network worked. The same applied to `target_profile`
+  IDs in `eero.set_blocked_apps`, and to a network or profile whose name is
+  only digits.
 
 ## [2.2.0](https://github.com/fulviofreitas/home-assistant-eero/compare/v2.1.2...v2.2.0) (2026-10-20)
 
