@@ -11,7 +11,29 @@ This file covers two forks:
 
 ## Unreleased
 
+### Features
+
+- **Reconfigure** is now a menu with two items: **Polling settings** (the
+  previous Reconfigure form, unchanged) and **Change account**. Change
+  account moves the entry to a different eero account: enter the new login
+  and the code eero sends. Devices, entities, their names and history are
+  kept. The new account must be an admin of the configured networks. If it
+  sees none of them, or is already set up as another entry, the change is
+  refused and nothing changes. If it sees only some, a confirmation names
+  the networks it cannot see; they stay configured but become unavailable.
+  The previous account is not signed out. Re-authentication still requires
+  the same account, and its error now points to Reconfigure > Change
+  account.
+
 ### Fixes
+
+- A session token saved by re-authentication or Change account could be
+  overwritten by the running integration's own token write-back if a poll
+  was in flight. The write-back now happens only while the entry still holds
+  the token the running integration knew.
+- Re-authentication and Reconfigure no longer ask Home Assistant for a
+  second reload when the entry's update listener already reloads it. That
+  request is deprecated and breaks in Home Assistant 2026.12.
 
 - With two or more networks configured, setup no longer removes each
   network's eeros, profiles, backup networks and clients from the device

@@ -3,9 +3,13 @@
         "abort": {
             "already_configured": "A rede escolhida já está configurada",
             "reauth_successful": "Reautenticação realizada com sucesso",
-            "wrong_account": "A conta verificada não é a conta com a qual esta entrada foi configurada",
+            "wrong_account": "A conta verificada não é a conta com a qual esta entrada foi configurada. Para usar outra conta, escolha Reconfigurar e depois Alterar conta.",
             "cannot_connect": "Não foi possível ler as redes da conta pela API do eero. Tente novamente mais tarde.",
-            "reconfigure_successful": "A entrada foi reconfigurada com sucesso"
+            "reconfigure_successful": "A entrada foi reconfigurada com sucesso",
+            "account_already_configured": "A nova conta já está configurada em outra entrada",
+            "no_shared_networks": "A nova conta não enxerga nenhuma das redes configuradas nesta entrada. Nada foi alterado.",
+            "account_changed": "A entrada agora usa a nova conta",
+            "already_in_progress": "Já há uma configuração ou troca de conta em andamento para esta conta"
         },
         "error": {
             "invalid_code": "Código inválido",
@@ -129,6 +133,14 @@
                 }
             },
             "reconfigure": {
+                "title": "Reconfigurar Eero",
+                "description": "Escolha o que alterar nesta entrada.",
+                "menu_options": {
+                    "reconfigure_polling": "Configurações de consulta",
+                    "reconfigure_account": "Alterar conta"
+                }
+            },
+            "reconfigure_polling": {
                 "data": {
                     "save_responses": "Salvar as respostas do servidor, sem dados sensíveis, em .storage/eero_responses",
                     "scan_interval": "Intervalo de consulta",
@@ -141,6 +153,30 @@
                 },
                 "description": "Altere o intervalo de consulta, o tempo limite de consulta e a opção de salvar respostas desta entrada. Para mudar quais redes ou recursos estão configurados, use a opção Configurar.",
                 "title": "Reconfigurar Eero"
+            },
+            "reconfigure_account": {
+                "data": {
+                    "login": "Login (e-mail ou número de telefone para SMS)"
+                },
+                "data_description": {
+                    "login": "O e-mail ou número de celular para SMS (com código do país) da conta para a qual você quer trocar."
+                },
+                "description": "Informe o login da conta que esta entrada deve usar a partir de agora. A nova conta precisa ser administradora das redes configuradas. Dispositivos, entidades e histórico são mantidos.",
+                "title": "Alterar conta eero"
+            },
+            "reconfigure_account_verify": {
+                "data": {
+                    "code": "Código de verificação"
+                },
+                "data_description": {
+                    "code": "O código de uso único que a Eero enviou por SMS ou e-mail para {login}."
+                },
+                "description": "Informe o código de verificação enviado para {login}.",
+                "title": "Verificar conta eero"
+            },
+            "reconfigure_account_confirm": {
+                "description": "A nova conta não enxerga: {networks}. Elas continuam configuradas, mas ficam indisponíveis. Desmarque-as em Configurar ou volte para a conta anterior.",
+                "title": "Algumas redes não estão disponíveis"
             }
         }
     },

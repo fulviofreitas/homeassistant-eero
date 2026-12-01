@@ -126,6 +126,11 @@ def _clients_filter() -> SelectSelector:
     )
 
 
+def empty_schema() -> vol.Schema:
+    """A form with no fields: it only asks the user to confirm."""
+    return vol.Schema({})
+
+
 def login_schema(default: Any = NO_DEFAULT) -> vol.Schema:
     """The account login (an email address or a phone number) to sign in with."""
     return vol.Schema(

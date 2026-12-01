@@ -40,9 +40,13 @@ rules:
     comment: >-
       tests/ha/test_config_flow_ha.py covers the user flow happy path,
       invalid_login/invalid_code, already_configured, reauth (success and
-      wrong_account), reconfigure (success, overriding an existing options
-      value, and the validation error) and the options flow (happy path, and
-      running while the entry is not loaded). config_flow.py itself measures 90% line
+      wrong_account), reconfigure polling settings (success, overriding an
+      existing options value, and the validation error), reconfigure change
+      account (happy path with the entry loaded and not loaded, partial
+      networks with confirmation, no shared networks, account already
+      configured, same account, invalid login and invalid code) and the
+      options flow (happy path, and running while the entry is not loaded).
+      config_flow.py itself measures 92% line
       coverage and schemas.py, which builds the forms both flows share, 94% (see
       test-coverage below).
   dependency-transparency:
@@ -138,17 +142,20 @@ rules:
     status: done
     comment: >-
       reauth_confirm / reauth_verify; the account must match (wrong_account
-      abort).
+      abort, which now points to Reconfigure, then Change account, for using
+      a different account). A session token a flow stores is no longer
+      overwritten by the running integration's own token write-back
+      (compare-and-swap in async_persist_token).
   test-coverage:
     status: done
     comment: >-
       `pytest --cov=custom_components.eero -o addopts="" tests tests/ha`
       (3.14 venv, standalone + HA suites combined) measures 97% line
-      coverage (3853 statements, 123 missed). Every api module is at or near
-      100%; the five modules under 92% are update.py 86%, device_tracker.py
-      88%, light.py 89%, config_flow.py 90% (its error arms: the
-      cannot_connect aborts, the failed login and code checks, and the
-      scan-interval/timeout validation error) and __init__.py 91%.
+      coverage (3926 statements, 117 missed). Every api module is at or near
+      100%; the three modules under 92% are update.py 86%, device_tracker.py
+      88% and light.py 89%. config_flow.py is at 92% (missed: the
+      cannot_connect aborts, some failed login and code checks, and the
+      scan-interval/timeout validation error) and __init__.py at 93%.
       tests/ha/test_full_fixture.py also asserts that every description key
       of every platform produces an entity on a fully-featured network and
       that every writable entity reaches the SDK.
@@ -233,12 +240,19 @@ rules:
   reconfiguration-flow:
     status: done
     comment: >-
-      async_step_reconfigure lets the user change the polling interval,
-      timeout and save-responses setting (same fields and validation as the
-      Advanced step), writing both data and options so the change takes
-      effect even if an options flow run already overrides them. Network
-      and resource selection stays in the options flow (Configure), which
-      already covers that ground.
+      async_step_reconfigure is a menu with two items. Polling settings
+      (async_step_reconfigure_polling) lets the user change the polling
+      interval, timeout and save-responses setting (same fields and
+      validation as the Advanced step), writing both data and options so
+      the change takes effect even if an options flow run already overrides
+      them. Change account (async_step_reconfigure_account, _verify and
+      _confirm) moves the entry to another account by login and code, and
+      keeps devices and entities, which are keyed by network, eero and
+      client IDs. It refuses an account that sees none of the configured
+      networks or that is already set up as another entry, asks for
+      confirmation when it sees only some of them, and allows the same
+      account (a manual re-login). Network and resource selection stays in
+      the options flow (Configure), which already covers that ground.
   repair-issues:
     status: done
     comment: >-

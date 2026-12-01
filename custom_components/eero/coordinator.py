@@ -491,11 +491,21 @@ class EeroRuntime:
     async def async_persist_token(self) -> None:
         """Write the SDK's current session token to the entry if it changed.
 
+        This is a compare-and-swap: the write happens only while the entry
+        still holds the token this hub last knew (hub.user_token). A config
+        flow (reauth, change account) may have stored a new token while a poll
+        was in flight; the SDK then still reports the old hub's refreshed
+        token, and writing it would clobber the flow's token before the reload
+        picks it up. When the entry has moved on, leave it alone.
+
         The running hub already holds the token it persists, so the update
         listener sees no difference and does not reload the entry for it.
         """
         token = await self.hub.async_current_token()
-        if token and token != self.entry.data.get(CONF_USER_TOKEN):
+        known = self.hub.user_token
+        if self.entry.data.get(CONF_USER_TOKEN) != known:
+            return
+        if token and token != known:
             self.hub.user_token = token
             self.hass.config_entries.async_update_entry(
                 self.entry, data={**self.entry.data, CONF_USER_TOKEN: token}
