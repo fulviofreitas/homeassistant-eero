@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.3.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.0...v2.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **api:** skip backup reads that time out instead of failing the tier ([#31](https://github.com/fulviofreitas/homeassistant-eero/issues/31)) ([373e2a8](https://github.com/fulviofreitas/homeassistant-eero/commit/373e2a857f002cb76fb33a17a50bd601787f780b)), closes [#30](https://github.com/fulviofreitas/homeassistant-eero/issues/30)
+
 ## [2.3.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.2.2...v2.3.0) (2026-12-01)
 
 
