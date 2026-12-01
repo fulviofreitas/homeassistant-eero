@@ -83,18 +83,17 @@ def _port_negotiated_speed(port: dict[str, Any]) -> int | None:
 
 
 def _port_connection_status(port: dict[str, Any]) -> str | None:
-    """Return a port's connection status.
-
-    PortConnectionStatus is an opaque object in the observed schema; this
-    stays defensive about it being a plain string in practice (as
-    PortConnectionPower/WirelessConnectionStatus siblings suggest for this
-    whole family) or a dict carrying the real value under "status"/"value".
-    """
+    """Read the reported state from the provider's Ethernet port status."""
     status = port.get("connection_status")
-    if isinstance(status, dict):
-        return status.get("status") or status.get("value")
     if isinstance(status, str):
-        return status
+        return status or None
+    if isinstance(status, dict):
+        # Current Eero responses use an enum in type, alongside metadata.
+        # Older responses can supply a status or value instead.
+        for key in ("status", "value", "type"):
+            candidate = status.get(key)
+            if isinstance(candidate, str) and candidate:
+                return candidate
     return None
 
 

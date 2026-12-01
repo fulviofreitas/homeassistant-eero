@@ -295,7 +295,7 @@ async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
             "interfaces": [
                 {
                     "interface_number": 1,
-                    "connection_status": "CONNECTED",
+                    "connection_status": {"type": "WAN_SOURCE", "metadata": {"synthetic": True}},
                     "negotiated_speed": "P1000",
                     "actions": [{"position": 0, "type": "RESTART_POWER"}],
                 }
@@ -333,7 +333,7 @@ async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
     assert status_id is not None
     assert speed_id is not None
     assert button_id is not None
-    assert hass.states.get(status_id).state == "CONNECTED"
+    assert hass.states.get(status_id).state == "WAN_SOURCE"
     assert hass.states.get(speed_id).state == "1000"
     # Disruptive, unconfirmed write: disabled by default, so there is no
     # live state to press through the service layer here; the SDK-call
@@ -1300,6 +1300,13 @@ def test_port_value_helpers_map_phy_rate_and_tolerate_odd_shapes() -> None:
         )
         == "CONNECTED"
     )
+    assert eero_sensor._port_connection_status(
+        {"connection_status": {"type": "NOT_CONNECTED", "metadata": {}}}
+    ) == "NOT_CONNECTED"
+    assert eero_sensor._port_connection_status(
+        {"connection_status": {"status": {"unknown": True}, "value": 1, "type": "MULTIPLE_DEVICES"}}
+    ) == "MULTIPLE_DEVICES"
+    assert eero_sensor._port_connection_status({"connection_status": {"metadata": {}}}) is None
     assert eero_sensor._port_connection_status({}) is None
 
 
