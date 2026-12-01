@@ -14,6 +14,7 @@ import pytest
 
 from eero.exceptions import (
     EeroAccessDeniedException,
+    EeroAPIException,
     EeroFeatureUnavailableException,
     EeroNotFoundException,
     EeroPremiumRequiredException,
@@ -169,6 +170,9 @@ async def test_optional_collects_unavailable_features(exc, expected_premium) -> 
     [
         EeroNotFoundException("thread", NETWORK_ID),
         EeroAccessDeniedException(403, "no access"),
+        EeroAPIException(
+            403, "unrecognised error string", error_code="error.eero.missing.session"
+        ),
     ],
 )
 async def test_optional_absorbs_not_found_and_access_denied_silently(exc) -> None:
@@ -207,6 +211,17 @@ async def test_optional_propagates_other_exceptions() -> None:
         raise eero_api.EeroException("boom")
 
     with pytest.raises(eero_api.EeroException):
+        await hub.call_optional(failing(), "name", NETWORK_ID, "thread")
+
+
+async def test_optional_propagates_api_errors_other_than_403() -> None:
+    """A 500 is a failed poll, not a feature the network lacks."""
+    hub = build_hub()
+
+    async def failing():
+        raise EeroAPIException(500, "unrecognised error string")
+
+    with pytest.raises(EeroAPIException):
         await hub.call_optional(failing(), "name", NETWORK_ID, "thread")
 
 
