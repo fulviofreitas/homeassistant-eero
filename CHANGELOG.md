@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.3.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.1...v2.3.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **api:** treat any 403 on an optional read as not readable ([#39](https://github.com/fulviofreitas/homeassistant-eero/issues/39)) ([011e23a](https://github.com/fulviofreitas/homeassistant-eero/commit/011e23a80c1cb791268594f8b22a4614ffca78fd))
+
 ## [2.3.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.0...v2.3.1) (2026-12-01)
 
 
