@@ -83,8 +83,10 @@ jobs:
           # the config file, so no git credentials are kept on disk.
           persist-credentials: false
 
-      # repository_dispatch payload values are untrusted; they reach the shell through the
-      # environment, never through template expansion.
+      # repository_dispatch payload values are untrusted. In the steps of this workflow they
+      # reach the shell only through env:. The shared wait-for-pypi action expands its inputs
+      # into a shell script, so it only ever receives the fixed package name and a version
+      # that the next step has validated.
       - name: 📋 Log trigger info
         env:
           SRC_REPO: ${{ github.event.client_payload.repository }}
@@ -107,12 +109,25 @@ jobs:
       # ========================================================================
       # PyPI indexing typically takes 1-5 minutes after package upload.
       # This step polls PyPI until the new version is available.
+      - name: 🔍 Validate dispatched version
+        id: payload
+        if: github.event_name == 'repository_dispatch'
+        env:
+          SRC_VERSION: ${{ github.event.client_payload.version }}
+        run: |
+          if [[ ! "$SRC_VERSION" =~ ^[0-9]+(\.[0-9]+){1,3}((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$ ]]; then
+            echo "::error::Dispatched version is not a PEP 440 release string; refusing to continue."
+            exit 1
+          fi
+          echo "version=${SRC_VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: ⏳ Wait for PyPI indexing
         if: github.event_name == 'repository_dispatch'
         uses: fulviofreitas/workflow-arsenal/.github/actions/wait-for-pypi@7fcefdc57681a54229f0ae2c846f13d47e436e19 # v1.0.0
         with:
-          package: ${{ github.event.client_payload.package }}
-          version: ${{ github.event.client_payload.version }}
+          # Fixed package name and a validated version: see the comment above.
+          package: eero-api
+          version: ${{ steps.payload.outputs.version }}
 
       # ========================================================================
       # 🔄 Run Renovate

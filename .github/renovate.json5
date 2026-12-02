@@ -23,7 +23,7 @@
   commitBody: "",
   commitBodyTable: false,
 
-  dependencyDashboard: false,
+  dependencyDashboard: { enabled: false },
   recreateWhen: "auto",
   fetchChangeLogs: "pr",
 
