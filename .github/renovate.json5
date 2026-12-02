@@ -1,0 +1,77 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // ============================================================================
+  // Scope: the eero-api SDK only
+  // ============================================================================
+  // The integration pins eero-api exactly in three places that must move
+  // together: custom_components/eero/manifest.json (what Home Assistant
+  // installs) and the two test requirement files CI installs. GitHub Actions
+  // updates stay with Dependabot (.github/dependabot.yml), so the
+  // github-actions manager is not enabled here.
+  extends: ["config:recommended", ":semanticCommits"],
+
+  timezone: "America/Los_Angeles",
+  schedule: ["at any time"],
+  prHourlyLimit: 0,
+  prConcurrentLimit: 0,
+  branchPrefix: "deps/",
+
+  enabledManagers: ["pip_requirements", "custom.regex"],
+
+  // The PR title comes from the commit message; release-please reads it.
+  commitBody: "",
+  commitBodyTable: false,
+
+  dependencyDashboard: false,
+  recreateWhen: "auto",
+  fetchChangeLogs: "pr",
+
+  customManagers: [
+    // manifest.json "requirements": ["eero-api==X.Y.Z"]
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^custom_components/eero/manifest\\.json$/"],
+      matchStrings: ['"eero-api==(?<currentValue>[^"]+)"'],
+      depNameTemplate: "eero-api",
+      datasourceTemplate: "pypi",
+    },
+  ],
+
+  packageRules: [
+    // Everything the enabled managers find is ignored unless a later rule
+    // re-enables it (the test requirement files also pin pytest and friends).
+    {
+      matchPackageNames: ["*"],
+      enabled: false,
+    },
+
+    // eero-api cuts breaking majors often; cap below 9.0.0 so a v9 proposal
+    // needs a deliberate cap bump and a migration review. One grouped PR
+    // updates all three pins. fix(deps) makes release-please cut a patch
+    // release of the integration with the new SDK.
+    {
+      matchPackageNames: ["eero-api"],
+      enabled: true,
+      groupName: "eero-api",
+      allowedVersions: "<9.0.0",
+      automerge: false,
+      labels: ["dependencies", "eero-api"],
+      reviewers: ["fulviofreitas"],
+      commitMessagePrefix: "fix(deps):",
+      commitMessageAction: "update",
+      commitMessageTopic: "eero-api",
+      commitMessageExtra: "to {{{newVersion}}}",
+      prBodyNotes: [
+        "## eero-api update",
+        "",
+        "Updates the `eero-api` pin in `custom_components/eero/manifest.json` and in the test",
+        "requirement files together. Check the release notes for behaviour changes the",
+        "integration relies on before merging.",
+        "",
+        "- [eero-api on PyPI](https://pypi.org/project/eero-api/)",
+        "- [eero-api releases](https://github.com/fulviofreitas/eero-api/releases)",
+      ],
+    },
+  ],
+}
