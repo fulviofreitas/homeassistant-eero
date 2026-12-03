@@ -91,7 +91,10 @@ other workloads exceeded the shared pod's memory limit):
 | pytest `tests/ha` | 3.14, HA 2026.10.0 (phcc 0.13.371) | 191 passed |
 | Wire contract (`tests/test_sdk_contract.py`) | against the real SDK | 48 passed; the SQM and content-filter requests are byte-identical to before |
 
-hassfest and HACS validation run only in CI (GitHub Actions); see the PR checks.
+CI on PR #44 (commit `0707972`, run 47219479607) passed every check: Ruff,
+Hassfest, HACS validation, Pytest 3.13, Pytest HA 2026.8.0 and 2026.10.0,
+mypy, DCO and Codacy. The PR is left unmerged: eero-api updates are configured
+to need review (`automerge: false` in `.github/renovate.json5`).
 
 ## Outstanding
 
