@@ -90,6 +90,12 @@ class EeroEntityDescription(EntityDescription):
     # entity gated on this is skipped on a network with none, rather than
     # being created and reporting a false "unassigned" for every client.
     requires_profiles: bool = False
+    # Available only while the network's DNS-policy subsystem is on
+    # (premium_dns.dns_policies_enabled): the profile content-filter
+    # switches, whose write may otherwise return 200 and change nothing.
+    # Still created, so an existing entity is never orphaned; it just reads
+    # as unavailable until the subsystem is switched on in the eero app.
+    requires_dns_policies: bool = False
 
 
 def iter_resources(
@@ -339,8 +345,12 @@ class EeroEntity[DescriptionT: EeroEntityDescription](CoordinatorEntity[EeroTier
         """Return True if the coordinator succeeded and this resource still exists."""
         return bool(
             self.coordinator.last_update_success
-            and self.network is not None
+            and (network := self.network) is not None
             and self.resource is not None
+            and (
+                not self.entity_description.requires_dns_policies
+                or network.dns_policies_enabled
+            )
         )
 
     @property

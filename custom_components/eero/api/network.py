@@ -27,7 +27,7 @@ from .eero import EeroDevice, EeroDeviceBeacon
 from .firmware import EeroFirmware
 from .profile import EeroProfile
 from .resource import EeroResource
-from .util import premium_ok
+from .util import dns_policies_enabled, premium_ok
 
 if TYPE_CHECKING:
     from . import EeroHub
@@ -41,11 +41,10 @@ type EeroEntityResource = (
     EeroNetwork | EeroBackupNetwork | EeroDevice | EeroProfile | EeroClient
 )
 
-# The no-SDK-method writes below (DNS-policy settings, ipv6_upstream on its
-# own, SQM, the Thread enable path) go through the SDK's public
-# put/post/delete with the exact request the integration has always sent:
-# eero-api has no method for them, or its method sends a different,
-# unverified request.
+# Every write below goes through an eero-api method except the Thread enable
+# path, which is sent through the SDK's public put with the exact request the
+# integration has always used. (SQM and the profile content filters used raw
+# writes too until eero-api 8.4.3 / 8.5.0 gave them working setters.)
 
 
 def _same_dns_servers(current: list[str], target: list[str]) -> bool:
@@ -949,6 +948,15 @@ class EeroNetwork(EeroResource):
         return list(PREFERRED_UPDATE_HOUR_MAP.keys())
 
     @property
+    def dns_policies_enabled(self) -> bool:
+        """Whether the DNS-policy subsystem is on (premium_dns.dns_policies_enabled).
+
+        Gates the profile content-filter switches. Not the same as
+        capabilities.<name>.capable, which only says the feature is offered.
+        """
+        return dns_policies_enabled(self.data)
+
+    @property
     def premium_capable(self) -> bool | None:
         """Premium capable."""
         return cast("bool | None", self.data.get("capabilities", {}).get("premium", {}).get("capable"))
@@ -1051,10 +1059,17 @@ class EeroNetwork(EeroResource):
         return self.data.get("sqm")
 
     async def async_set_sqm(self, value: bool) -> None:
-        """Set Smart Queue Management."""
-        # Not sqm.set_sqm: it sends the value as a query parameter, a request
-        # eero-api has not verified; this is the JSON body 1.x always sent.
-        await self.api.put(cast("str", self.url_settings), json={"sqm": value})
+        """Set Smart Queue Management.
+
+        eero-api 8.4.3+ sends the flat JSON body {"sqm": <bool>} to the
+        network's settings link, live-verified by read-back. (Before that the
+        SDK sent a query parameter that returned 200 and changed nothing,
+        which is why this used a raw PUT with the same body.)
+        """
+        await self.api.call(
+            self.api.sdk.sqm.set_sqm(self.known_id, value, parent=self.data),
+            name=f"{self.url}/settings",
+        )
 
     @property
     def ssid(self) -> str | None:

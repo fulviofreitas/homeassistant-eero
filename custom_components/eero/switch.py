@@ -41,6 +41,21 @@ class EeroSwitchEntityDescription(EeroEntityDescription, SwitchEntityDescription
     entity_category: EntityCategory | None = EntityCategory.CONFIG
 
 
+# The ten profile content-filter switches, one per eero-api
+# PROFILE_CONTENT_FILTER_FLAGS flag. State comes from the daily tier's
+# get_profile_dns_policies read (the setter's documented read-back), falling
+# back to the profile envelope of the fast tier, which also carries
+# premium_dns.dns_policies_enabled: available only while that is on. The write
+# (set_profile_content_filters) is uncharacterised, so both tiers are re-read
+# after it rather than trusting the 200.
+_CONTENT_FILTER: dict[str, Any] = {
+    "premium_type": True,
+    "requires_dns_policies": True,
+    "tier": TIER_DAILY,
+    "extra_tiers": (TIER_FAST,),
+    "refresh_tiers": (TIER_FAST, TIER_DAILY),
+}
+
 SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="ad_block",
@@ -81,12 +96,12 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="block_gaming_content",
         translation_key="block_gaming_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_illegal_content",
         translation_key="block_illegal_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_malware",
@@ -96,32 +111,32 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="block_messaging_content",
         translation_key="block_messaging_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_pornographic_content",
         translation_key="block_pornographic_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_shopping_content",
         translation_key="block_shopping_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_social_content",
         translation_key="block_social_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_streaming_content",
         translation_key="block_streaming_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="block_violent_content",
         translation_key="block_violent_content",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="ddns_enabled",
@@ -182,7 +197,7 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="safe_search_enabled",
         translation_key="safe_search_enabled",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
     EeroSwitchEntityDescription(
         key="secondary_wan_allow_access",
@@ -215,7 +230,7 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="youtube_restricted",
         translation_key="youtube_restricted",
-        premium_type=True,
+        **_CONTENT_FILTER,
     ),
 ]
 

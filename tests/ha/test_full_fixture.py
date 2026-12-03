@@ -104,6 +104,9 @@ def full_network() -> dict:
         premium_dns={
             "ad_block_settings": {"enabled": True, "profiles": []},
             "dns_policies": {"block_malware": True},
+            # The DNS-policy subsystem is on, so the profile content-filter
+            # switches are available and the daily tier reads their state.
+            "dns_policies_enabled": True,
         },
         updates={
             "preferred_update_hour": 3,
@@ -220,6 +223,9 @@ def full_routes() -> dict:
         ],
         "blacklist.get_blacklist": [],
         "schedule.get_schedules": schedule,
+        "dns_policies.get_profile_dns_policies": {
+            "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
+        },
         "reservations.get_reservations": [],
         "forwards.get_forwards": [],
         "security.get_fast_transition": {"fast_transition": True},

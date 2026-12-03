@@ -648,12 +648,13 @@ async def test_switch_and_time_bedtime_schedule(hass, sdk_factory) -> None:
         [
             {
                 "name": "Bedtime",
+                # Capitalised, as the API stores and (eero-api 8.4.4+) sends them.
                 "days": [
-                    "monday",
-                    "tuesday",
-                    "wednesday",
-                    "thursday",
-                    "friday",
+                    "Monday",
+                    "Tuesday",
+                    "Wednesday",
+                    "Thursday",
+                    "Friday",
                 ],
                 "start": "22:00",
                 "end": "07:00",
@@ -681,6 +682,112 @@ async def test_switch_and_time_bedtime_schedule(hass, sdk_factory) -> None:
         d == "schedule" and m == "update_schedule" and kw.get("start") == "21:30"
         for d, m, _a, kw in sdk.calls
     )
+    # The pause element is passed (never the profile envelope), and the daily
+    # tier is re-read after the write.
+    (update,) = [a for d, m, a, _kw in sdk.calls if (d, m) == ("schedule", "update_schedule")]
+    assert update[0]["url"] == f"{NETWORK_URL}/profiles/p1/schedules/1"
+    assert any(m == "get_schedules" for _d, m, _a, _kw in sdk.calls)
+
+
+async def _content_filter_setup(hass, sdk_factory, dns_policies_enabled):
+    """Set up one premium network with profile p1 and return (sdk, entry, entity_id)."""
+    profile = {
+        "url": f"{NETWORK_URL}/profiles/p1",
+        "name": "Kid",
+        "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
+    }
+    sdk = sdk_factory(
+        {
+            "networks.get_network": network_envelope(
+                premium_dns={"dns_policies_enabled": dns_policies_enabled}
+            ),
+            "eeros.get_eeros": [],
+            "profiles.get_profiles": [profile],
+            "entitlements.get_features": {"features": ["plus"]},
+            "updates.get_updates": {},
+            "schedule.get_schedules": [],
+            "dns_policies.get_profile_dns_policies": {
+                "unified_content_filters": {"dns_policies": {"block_gaming_content": False}}
+            },
+        }
+    )
+    entry = make_entry(hass, **profile_entry_data())
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    from homeassistant.helpers import entity_registry as er
+
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, f"{NETWORK_ID}-p1-block_gaming_content"
+    )
+    assert entity_id is not None
+    return sdk, entry, entity_id
+
+
+async def test_content_filter_switch_unavailable_until_dns_policies_enabled(
+    hass, sdk_factory
+) -> None:
+    """Created (unique_id kept) but unavailable while premium_dns.dns_policies_enabled is off."""
+    sdk, _entry, entity_id = await _content_filter_setup(hass, sdk_factory, False)
+    assert hass.states.get(entity_id).state == "unavailable"
+    # Nothing to read for a switch that cannot apply.
+    assert not any(m == "get_profile_dns_policies" for _d, m, _a, _kw in sdk.calls)
+
+
+async def test_content_filter_switch_writes_through_the_sdk_and_rereads(
+    hass, sdk_factory
+) -> None:
+    """With the subsystem on: state from the daily read, write via the 8.5.0 setter."""
+    sdk, _entry, entity_id = await _content_filter_setup(hass, sdk_factory, True)
+    assert hass.states.get(entity_id).state == "off"
+
+    sdk.calls.clear()
+    sdk.set_route("dns_policies.set_profile_content_filters", {})
+    sdk.set_route(
+        "dns_policies.get_profile_dns_policies",
+        {"unified_content_filters": {"dns_policies": {"block_gaming_content": True}}},
+    )
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+    assert (
+        "dns_policies",
+        "set_profile_content_filters",
+        (NETWORK_ID, "p1", {"block_gaming_content": True}),
+        {},
+    ) in sdk.calls
+    # Uncharacterised write: the daily tier is re-read rather than trusting the 200.
+    assert any(m == "get_profile_dns_policies" for _d, m, _a, _kw in sdk.calls)
+    assert hass.states.get(entity_id).state == "on"
+
+
+async def test_sqm_switch_writes_through_the_sdk_and_rereads(hass, sdk_factory) -> None:
+    """The SQM switch uses sdk.sqm.set_sqm (fixed in 8.4.3) and re-reads the network."""
+    sdk = sdk_factory({**default_routes(), "networks.get_network": network_envelope(sqm=False)})
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    from homeassistant.helpers import entity_registry as er
+
+    entity_id = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{NETWORK_ID}-sqm")
+    assert entity_id is not None
+    assert hass.states.get(entity_id).state == "off"
+
+    sdk.calls.clear()
+    sdk.set_route("sqm.set_sqm", {})
+    sdk.set_route("networks.get_network", network_envelope(sqm=True))
+    await hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
+    await hass.async_block_till_done()
+
+    assert any(
+        (d, m) == ("sqm", "set_sqm") and a[:2] == (NETWORK_ID, True)
+        for d, m, a, _kw in sdk.calls
+    )
+    assert not any(m == "put" for _d, m, _a, _kw in sdk.calls)
+    assert hass.states.get(entity_id).state == "on"
 
 
 def client_and_profile_entry_data(**overrides) -> dict:

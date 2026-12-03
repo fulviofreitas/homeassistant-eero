@@ -256,14 +256,14 @@ def _case(case_id, routes, act, check):
 
 SETTER_CASES = [
     _case(
-        # Not sdk.sqm.set_sqm: that sends the value as a query param, a
-        # request eero-api has not verified; this is a raw PUT to the
-        # network's settings link with the JSON body 1.x always sent.
+        # sdk.sqm.set_sqm sends the flat JSON body {"sqm": <bool>} since
+        # eero-api 8.4.3 (live-verified); the raw-PUT workaround is gone.
+        # test_sdk_contract pins the exact request on the wire.
         "network.sqm",
-        {"PUT /2.2/networks/1234567/settings": {}},
+        {"sqm.set_sqm": {}},
         lambda hub: make_network(hub).async_set_sqm(True),
         lambda sdk: any(
-            d == "networks" and m == "put" and kw.get("json") == {"sqm": True}
+            d == "sqm" and m == "set_sqm" and a[:2] == (NETWORK_ID, True)
             for d, m, a, kw in sdk.calls
         ),
     ),
@@ -659,14 +659,17 @@ SETTER_CASES = [
     ),
     _case(
         "profile.safe_search_enabled",
-        {f"POST {NETWORK_URL}/dns_policies/profiles/p1": {}},
+        {"dns_policies.set_profile_content_filters": {}},
         lambda hub: eero_api.profile.EeroProfile(
             hub, make_network(hub), {"url": f"{NETWORK_URL}/profiles/p1"}
         ).async_set_safe_search_enabled(True),
-        lambda sdk: any(
-            d == "networks" and m == "post" and kw.get("json") == {"safe_search_enabled": True}
-            for d, m, a, kw in sdk.calls
-        ),
+        lambda sdk: (
+            "dns_policies",
+            "set_profile_content_filters",
+            (NETWORK_ID, "p1", {"safe_search_enabled": True}),
+            {},
+        )
+        in sdk.calls,
     ),
     _case(
         "eero.reboot",
@@ -868,7 +871,7 @@ async def test_raw_verb_writes_use_an_absolute_url_with_network_id() -> None:
     sdk = FakeSDK({"PUT /2.2/networks/1234567/settings": {}})
     hub = build_hub(sdk=sdk)
 
-    await make_network(hub).async_set_sqm(True)
+    await hub.put("/2.2/networks/1234567/settings", json={"ipv6_upstream": True})
 
     (_domain, _method, args, _kwargs) = sdk.calls[-1]
     assert args[0].startswith("https://api-user.e2ro.com/")

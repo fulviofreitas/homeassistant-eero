@@ -17,9 +17,12 @@ if TYPE_CHECKING:
 #: Scheduled pauses this integration manages are always named "Bedtime";
 #: the SDK has no separate "is this a bedtime pause" flag, so a weekday/
 #: weekend pause is identified by its day set, not by an ID it keeps.
+#: Day names are compared case-insensitively: the API stores and requires
+#: capitalised names ("Monday"), which eero-api's WEEKDAYS/WEEKEND use from
+#: 8.4.4 on (lowercase before), and older pauses may carry either form.
 _BEDTIME_NAME = "bedtime"
-_WEEKDAYS = frozenset(WEEKDAYS)
-_WEEKEND = frozenset(WEEKEND)
+_WEEKDAYS = frozenset(day.lower() for day in WEEKDAYS)
+_WEEKEND = frozenset(day.lower() for day in WEEKEND)
 _DEFAULT_BEDTIME_START = "22:00"
 _DEFAULT_BEDTIME_END = "07:00"
 
@@ -106,7 +109,9 @@ class EeroProfile(EeroResource):
                 continue
             if str(entry.get("name", "")).strip().lower() != _BEDTIME_NAME:
                 continue
-            days = frozenset(entry.get("days") or [])
+            days = frozenset(
+                day.strip().lower() for day in entry.get("days") or [] if isinstance(day, str)
+            )
             if days == _WEEKDAYS:
                 weekday = entry
             elif days == _WEEKEND:
@@ -224,109 +229,115 @@ class EeroProfile(EeroResource):
         """Block apps enabled."""
         return bool(self.blocked_applications)
 
+    def _content_filters(self) -> dict[str, Any]:
+        """Return the profile's content-category flags.
+
+        From the daily tier's get_profile_dns_policies read
+        (``unified_content_filters.dns_policies``) when there is one, which
+        is the read-back eero-api documents for the setter; otherwise from
+        the same block on the profile envelope of the fast tier.
+        """
+        policies = (self.network.data.get("profile_dns_policies") or {}).get(self.id)
+        for source in (policies, self.data):
+            if not isinstance(source, dict):
+                continue
+            unified = source.get("unified_content_filters")
+            flags = unified.get("dns_policies") if isinstance(unified, dict) else None
+            if isinstance(flags, dict):
+                return flags
+        return {}
+
+    def _content_filter(self, flag: str) -> bool | None:
+        """Return one content-category flag, or None when not reported."""
+        return cast("bool | None", self._content_filters().get(flag))
+
+    async def _async_set_content_filter(self, flag: str, value: bool) -> None:
+        """Set one content-category flag through eero-api's setter.
+
+        set_profile_content_filters (eero-api 8.5.0) validates the flag
+        against PROFILE_CONTENT_FILTER_FLAGS and POSTs only that flag. It is
+        an uncharacterised write: the SDK logs a warning for it, a 200 does
+        not prove it applied (the entity re-reads the daily tier afterwards),
+        and it only applies while premium_dns.dns_policies_enabled is on.
+        """
+        await self.api.call(
+            self.api.sdk.dns_policies.set_profile_content_filters(
+                self.network.known_id, self.known_id, {flag: bool(value)}
+            ),
+            name=cast("str", self.url_dns_policies),
+        )
+
     @property
     def block_gaming_content(self) -> bool | None:
         """Block gaming content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_gaming_content"))
-        )
+        return self._content_filter("block_gaming_content")
 
     async def async_set_block_gaming_content(self, value: bool) -> None:
         """Set block gaming content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_gaming_content": value})
+        await self._async_set_content_filter("block_gaming_content", value)
 
     @property
     def block_illegal_content(self) -> bool | None:
         """Block illegal content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_illegal_content"))
-        )
+        return self._content_filter("block_illegal_content")
 
     async def async_set_block_illegal_content(self, value: bool) -> None:
         """Set block illegal content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_illegal_content": value})
+        await self._async_set_content_filter("block_illegal_content", value)
 
     @property
     def block_messaging_content(self) -> bool | None:
         """Block messaging content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_messaging_content"))
-        )
+        return self._content_filter("block_messaging_content")
 
     async def async_set_block_messaging_content(self, value: bool) -> None:
         """Set block messaging content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_messaging_content": value})
+        await self._async_set_content_filter("block_messaging_content", value)
 
     @property
     def block_pornographic_content(self) -> bool | None:
         """Block pornographic content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_pornographic_content"))
-        )
+        return self._content_filter("block_pornographic_content")
 
     async def async_set_block_pornographic_content(self, value: bool) -> None:
         """Set block pornographic content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_pornographic_content": value})
+        await self._async_set_content_filter("block_pornographic_content", value)
 
     @property
     def block_shopping_content(self) -> bool | None:
         """Block shopping content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_shopping_content"))
-        )
+        return self._content_filter("block_shopping_content")
 
     async def async_set_block_shopping_content(self, value: bool) -> None:
         """Set block shopping content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_shopping_content": value})
+        await self._async_set_content_filter("block_shopping_content", value)
 
     @property
     def block_social_content(self) -> bool | None:
         """Block social content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_social_content"))
-        )
+        return self._content_filter("block_social_content")
 
     async def async_set_block_social_content(self, value: bool) -> None:
         """Set block social content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_social_content": value})
+        await self._async_set_content_filter("block_social_content", value)
 
     @property
     def block_streaming_content(self) -> bool | None:
         """Block streaming content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_streaming_content"))
-        )
+        return self._content_filter("block_streaming_content")
 
     async def async_set_block_streaming_content(self, value: bool) -> None:
         """Set block streaming content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_streaming_content": value})
+        await self._async_set_content_filter("block_streaming_content", value)
 
     @property
     def block_violent_content(self) -> bool | None:
         """Block violent content."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("block_violent_content"))
-        )
+        return self._content_filter("block_violent_content")
 
     async def async_set_block_violent_content(self, value: bool) -> None:
         """Set block violent content."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"block_violent_content": value})
+        await self._async_set_content_filter("block_violent_content", value)
 
     @property
     def blocked_applications(self) -> list[str]:
@@ -478,15 +489,11 @@ class EeroProfile(EeroResource):
     @property
     def safe_search_enabled(self) -> bool | None:
         """Safe search enabled."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("safe_search_enabled"))
-        )
+        return self._content_filter("safe_search_enabled")
 
     async def async_set_safe_search_enabled(self, value: bool) -> None:
         """Set safe search enabled."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"safe_search_enabled": value})
+        await self._async_set_content_filter("safe_search_enabled", value)
 
     @property
     def url_dns_policies(self) -> str | None:
@@ -501,15 +508,11 @@ class EeroProfile(EeroResource):
     @property
     def youtube_restricted(self) -> bool | None:
         """YouTube restricted."""
-        return (
-            cast("bool | None", self.data.get("unified_content_filters", {})
-            .get("dns_policies", {})
-            .get("youtube_restricted"))
-        )
+        return self._content_filter("youtube_restricted")
 
     async def async_set_youtube_restricted(self, value: bool) -> None:
         """Set youtube restricted."""
-        await self.api.post(cast("str", self.url_dns_policies), json={"youtube_restricted": value})
+        await self._async_set_content_filter("youtube_restricted", value)
 
     @cached_property
     def clients(self) -> list[EeroClient]:

@@ -112,7 +112,7 @@ The account is identified by its eero account ID, so the same account cannot be 
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| Networks | All networks on the account | The eero networks to set up. Unselected networks are not added. |
+| Networks | All networks on the account | The eero networks to set up: the ones the account owns, and the ones it administers through eero Multi-Admin. A network listed under both appears once. Unselected networks are not added. |
 
 ### 4. Network resources (per network)
 
@@ -214,7 +214,7 @@ The integration polls the eero cloud (`cloud_polling`); eero does not push chang
 | --- | --- | --- |
 | Fast | The polling interval (default 300 seconds, 60 to 600) | The network itself, its clients, its profiles and its eeros: device trackers, connected state, IP addresses, rates, signal, counts, most switches and selects. |
 | Hourly | Every hour | The selected activity metrics: data usage, ad blocks, threat blocks, scans, app events, unread notifications. The eero API aggregates these hourly, so polling faster would return the same numbers. |
-| Daily | Every 24 hours | Client block list, profile bedtime schedules, DHCP reservations and port forwards, 802.11r fast transition, eero ports, Thread, eero Plus entitlements, backup networks and backup internet, firmware updates and their release notes. |
+| Daily | Every 24 hours | Client block list, profile bedtime schedules, profile content filters (only while DNS-policy filtering is on), DHCP reservations and port forwards, 802.11r fast transition, eero ports, Thread, eero Plus entitlements, backup networks and backup internet, firmware updates and their release notes. |
 | Live usage burst (opt-in) | Every 60 seconds, only while a WAN download or WAN upload sensor is enabled | The network's live throughput: one burst request, then one device-list read about 12 seconds later. A reading older than 90 seconds makes the sensors unavailable. |
 
 - **After a change made from Home Assistant**, the tier holding that data is refreshed right away, so the new state shows without waiting for the next poll. A few writes (Local DNS Caching, IPv6 Enabled, MLO mode) are not followed by an immediate refresh; DNS caching and possibly MLO mode reboot the mesh. Their state updates on the next scheduled poll.
@@ -245,7 +245,7 @@ An entity is only created when the network reports the feature it reads, so not 
 | Guest network name | text | The guest network's name. | |
 | Guest network password | text | Sets the guest password. Write-only: its state is never shown. Changing it disconnects guest clients. | |
 | Band Steering | switch | Band steering. | |
-| Smart Queue Management | switch | SQM. | |
+| Smart Queue Management | switch | SQM. The state is re-read after every change. Like other settings writes, a change may restart the mesh. | |
 | UPnP | switch | UPnP. | |
 | WPA3 | switch | WPA3. | |
 | IPv6 Enabled | switch | IPv6 upstream. | |
@@ -313,15 +313,21 @@ A Beacon has the eero entities above, plus:
 | (profile name) | device_tracker | `home` while any device in the profile is connected. | |
 | Connected | binary_sensor | Whether any device in the profile is connected. | |
 | Paused | switch | Pauses internet access for every device in the profile. | |
-| Bedtime | switch | Turns the profile's bedtime schedule on or off. | Daily tier |
-| Bedtime weekday start / end, Bedtime weekend start / end | time | The bedtime schedule's times. | Daily tier |
+| Bedtime | switch | Turns the profile's bedtime schedules on or off. Turning it on creates a weekday (Monday to Friday) and a weekend (Saturday and Sunday) pause named "Bedtime", 22:00 to 07:00, where none exists; turning it off disables them without deleting them. | Daily tier |
+| Bedtime weekday start / end, Bedtime weekend start / end | time | The bedtime schedule's times. A change re-reads the pause and rewrites all of its fields, so an edit made in the eero app at the same moment can be overwritten. | Daily tier |
 | Block Apps | binary_sensor | Whether any apps are blocked; the list in the `blocked_apps` attribute. Set it with [`eero.set_blocked_apps`](#action-eeroset_blocked_apps). | |
 | Connected Clients | sensor | Devices of the profile that are connected; their names in the `clients` attribute. | |
 | Last Active | sensor | When a device of the profile was last active. | |
 | Ad Blocking | switch | Ad blocking for this profile. | Plus |
-| Adult, Chat and Messaging, Gaming, Illegal or Criminal, Shopping, Social Media, Streaming, Violent Content Filter | switch | eero Plus content filters. | Plus |
-| SafeSearch Content Filter | switch | Enforces SafeSearch. | Plus |
-| YouTube Restricted Content Filter | switch | YouTube restricted mode. | Plus |
+| Adult, Chat and Messaging, Gaming, Illegal or Criminal, Shopping, Social Media, Streaming, Violent Content Filter | switch | eero Plus content filters. | Plus; see [Content filters](#content-filters) |
+| SafeSearch Content Filter | switch | Enforces SafeSearch. | Plus; see [Content filters](#content-filters) |
+| YouTube Restricted Content Filter | switch | YouTube restricted mode. | Plus; see [Content filters](#content-filters) |
+
+#### Content filters
+
+The ten content-filter switches are available only while the network's DNS-policy filtering is switched on (`premium_dns.dns_policies_enabled` in the API, the content filtering settings in the eero app). Otherwise they stay unavailable, and keep their entity IDs. eero Plus being offered on the network is not enough.
+
+Their state comes from the profile's DNS-policy settings, read in the daily tier and again after every change. Changing a filter is a write that eero-api has not yet confirmed against a live network. The API can answer it successfully without applying it, so check the switch's state after the re-read. eero-api logs a warning for each such write.
 | Data Usage, Ad Blocks, Threat Blocks, Scans (Day / Week / Month) | sensor | Per-profile activity. | Activity (all but data usage week need Plus) |
 
 ### Client (wired or wireless device)
@@ -581,6 +587,10 @@ Go to **Settings** > **System** > **Repairs**. The integration raises four kinds
 **Symptom:** entities become unavailable and the log shows "Rate limited by the eero API; the next poll is in N seconds", "Timed out talking to the eero API" or "The eero API rejected the request".
 
 **Resolution:** the integration backs off by itself on rate limits (see [Data updates](#data-updates)) and recovers on the next successful poll. If it happens often, raise the polling interval and select fewer activity metrics, since each one is an extra request per hour.
+
+### Content filter switches are unavailable
+
+They are available only while the network's DNS-policy filtering is on. eero Plus alone is not enough. Turn on content filtering for the network in the eero app; the switches become available on the next fast poll, and their state is read on the next daily poll or after you change one. See [Content filters](#content-filters).
 
 ### A device tracker flips between home and away
 
