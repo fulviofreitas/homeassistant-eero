@@ -49,6 +49,18 @@ def premium_ok(capable: bool | None, status: str | None) -> bool:
     )
 
 
+def dns_policies_enabled(network: dict[str, Any]) -> bool:
+    """Whether the network's DNS-policy subsystem is switched on.
+
+    ``premium_dns.dns_policies_enabled`` is the switch. It is not
+    ``capabilities.<name>.capable``, which only says the feature is offered
+    (eero-api 8.5.0 corrected docstrings that placed ``capable`` under
+    ``premium_dns``).
+    """
+    premium_dns = network.get("premium_dns")
+    return isinstance(premium_dns, dict) and premium_dns.get("dns_policies_enabled") is True
+
+
 def premium_enabled(network: dict[str, Any], features: Any) -> bool:
     """Whether the network is entitled to eero Plus features.
 

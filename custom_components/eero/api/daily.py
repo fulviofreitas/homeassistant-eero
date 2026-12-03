@@ -1,6 +1,7 @@
 """The daily tier: the lists, settings and hardware that rarely change.
 
-It reads the block list, the profiles' schedules, the DHCP reservations, the
+It reads the block list, the profiles' schedules and (with the DNS-policy
+subsystem on) their content filters, the DHCP reservations, the
 port forwards, fast transition, the eeros' ports (connections), Thread, the
 entitlements, the backup access points and backup internet, and the firmware
 updates with their release notes. Which of them are read follows the update
@@ -20,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from eero.exceptions import EeroNetworkException, EeroTimeoutException
 
-from .util import backup_access_point_ok, premium_enabled
+from .util import backup_access_point_ok, dns_policies_enabled, premium_enabled
 
 if TYPE_CHECKING:
     from . import EeroHub, EeroUpdateConfig
@@ -39,6 +40,7 @@ async def fetch_daily(
     payload: dict[str, Any] = {}
     resources = network.get("resources") or {}
     await _read_clients(hub, network_id, config, payload)
+    await _read_profile_dns_policies(hub, network_id, network, config, payload)
     await _read_network_settings(hub, network_id, payload)
     await _read_hardware(hub, network_id, resources, config, payload)
     await _read_backup(hub, network_id, network, config, payload)
@@ -67,16 +69,47 @@ async def _read_clients(
                 # Only ever seen from snapshot(), which has no real
                 # profile IDs to resolve schedules for.
                 continue
+            # eero-api 8.4.4+ reads the profile and returns its "schedule"
+            # array (the schedules collection GET answers 404), so the
+            # saved-response name is the profile's path.
             schedules[profile_id] = (
                 await hub.call_optional(
                     hub.sdk.schedule.get_schedules(network_id, profile_id),
-                    f"/2.2/networks/{network_id}/profiles/{profile_id}/schedules",
+                    f"/2.2/networks/{network_id}/profiles/{profile_id}/schedule",
                     network_id,
                     "schedules",
                 )
                 or []
             )
         payload["schedules"] = schedules
+
+
+async def _read_profile_dns_policies(
+    hub: EeroHub,
+    network_id: str,
+    network: dict[str, Any],
+    config: EeroUpdateConfig,
+    payload: dict[str, Any],
+) -> None:
+    """Read each configured profile's DNS policies: the content-filter switches' state.
+
+    Only when the network's DNS-policy subsystem is on: with it off the
+    content-filter write may change nothing, so the switches are unavailable
+    and there is nothing to read for them.
+    """
+    if not config.get_profiles or not dns_policies_enabled(network):
+        return
+    policies: dict[str, Any] = {}
+    for profile_id in config.profiles:
+        if profile_id == "*":
+            continue
+        policies[profile_id] = await hub.call_optional(
+            hub.sdk.dns_policies.get_profile_dns_policies(network_id, profile_id),
+            f"/2.2/networks/{network_id}/dns_policies/profiles/{profile_id}",
+            network_id,
+            "content_filters",
+        )
+    payload["profile_dns_policies"] = policies
 
 
 async def _read_network_settings(

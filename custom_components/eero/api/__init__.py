@@ -260,13 +260,32 @@ class EeroHub:
 
     @staticmethod
     def network_ids(account: dict[str, Any]) -> list[str]:
-        """Return the IDs of the networks the account lists."""
-        ids = []
-        for network in account.get("networks", {}).get("data", []):
+        """Return the IDs of the networks the account lists, in order, once each.
+
+        Read from /account rather than the SDK's get_networks(): /account
+        lists the networks the account owns and those it administers through
+        eero Multi-Admin alike, so both are offered in the config and options
+        flows. The listing is normally the ``{"count": N, "data": [...]}``
+        container; a bare list is accepted too. An ID listed twice (an owned
+        network that also appears as an admin network) is offered once, like
+        eero-api 8.4.2+ de-duplicates get_networks() by ID.
+        """
+        listing = account.get("networks")
+        if isinstance(listing, dict):
+            listing = listing.get("data")
+        ids: list[str] = []
+        for network in listing if isinstance(listing, list) else []:
+            if not isinstance(network, dict):
+                continue
             if url := network.get("url"):
-                ids.append(url.rstrip("/").rsplit("/", 1)[-1])
+                network_id = str(url).rstrip("/").rsplit("/", 1)[-1]
+            elif network.get("id") is not None:
+                network_id = str(network["id"])
             else:
                 _LOGGER.debug("Skipping a network entry that reports no url")
+                continue
+            if network_id and network_id not in ids:
+                ids.append(network_id)
         return ids
 
     async def snapshot(self, account: dict[str, Any] | None = None) -> EeroAccount:
@@ -561,6 +580,8 @@ def _merge_daily_settings(network: dict[str, Any], tier: dict[str, Any]) -> None
         network["blacklist"] = _counted(tier["blacklist"])
     if "schedules" in tier:
         network["schedules"] = tier["schedules"]
+    if "profile_dns_policies" in tier:
+        network["profile_dns_policies"] = tier["profile_dns_policies"]
     if "reservations" in tier:
         network["reservations"] = _counted(tier["reservations"])
     if "forwards" in tier:

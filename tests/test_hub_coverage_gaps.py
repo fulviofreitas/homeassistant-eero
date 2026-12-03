@@ -400,3 +400,89 @@ def test_assemble_ignores_backup_internet_without_the_enabled_key() -> None:
     account = hub.assemble({"name": "Jane"}, fast, {}, daily)
 
     assert "backup_internet_enabled" not in account.networks[0].data
+
+
+# -- eero-api 8.4.2-8.5.2 adoption -------------------------------------------
+
+
+def test_network_ids_lists_owned_and_multi_admin_networks_once() -> None:
+    """/account lists owned and Multi-Admin networks; a repeated ID is offered once."""
+    account = {
+        "networks": {
+            "count": 3,
+            "data": [
+                {"url": "/2.2/networks/111"},
+                {"url": "/2.2/networks/222", "access_type": "admin"},
+                {"url": "https://api-user.e2ro.com/2.2/networks/111/"},
+            ],
+        }
+    }
+    assert eero_api.EeroHub.network_ids(account) == ["111", "222"]
+
+
+def test_network_ids_accepts_a_bare_list_and_an_id_without_url() -> None:
+    account = {"networks": [{"url": "/2.2/networks/111"}, {"id": 333}, "junk", {}]}
+    assert eero_api.EeroHub.network_ids(account) == ["111", "333"]
+
+
+def test_network_ids_tolerates_a_missing_or_malformed_listing() -> None:
+    assert eero_api.EeroHub.network_ids({}) == []
+    assert eero_api.EeroHub.network_ids({"networks": {"count": 0}}) == []
+    assert eero_api.EeroHub.network_ids({"networks": "nope"}) == []
+
+
+def test_dns_policies_enabled_reads_premium_dns_not_capable() -> None:
+    from_util = eero_api.util.dns_policies_enabled
+    assert from_util({"premium_dns": {"dns_policies_enabled": True}}) is True
+    assert from_util({"premium_dns": {"dns_policies_enabled": False}}) is False
+    # capable (under capabilities) only says the feature is offered.
+    assert from_util({"capabilities": {"premium": {"capable": True}}}) is False
+    assert from_util({"premium_dns": {"capable": True}}) is False
+    assert from_util({"premium_dns": None}) is False
+
+
+_DAILY_ROUTES = {
+    "entitlements.get_features": {"features": []},
+    "updates.get_updates": {},
+    "reservations.get_reservations": [],
+    "forwards.get_forwards": [],
+    "security.get_fast_transition": {"fast_transition": False},
+    "schedule.get_schedules": [],
+}
+
+
+async def test_fetch_daily_reads_profile_dns_policies_when_subsystem_on() -> None:
+    policies = {"unified_content_filters": {"dns_policies": {"block_gaming_content": True}}}
+    sdk = FakeSDK({**_DAILY_ROUTES, "dns_policies.get_profile_dns_policies": policies})
+    hub = build_hub(sdk=sdk)
+    network = {
+        "url": NETWORK_URL,
+        "resources": {},
+        "premium_dns": {"dns_policies_enabled": True},
+    }
+    config = eero_api.EeroUpdateConfig(profiles=["p1", "p2", "*"], get_schedules=True)
+
+    daily = await hub.fetch_daily(NETWORK_ID, network, config)
+
+    assert daily["profile_dns_policies"] == {"p1": policies, "p2": policies}
+    reads = [a for d, m, a, _kw in sdk.calls if m == "get_profile_dns_policies"]
+    assert reads == [(NETWORK_ID, "p1"), (NETWORK_ID, "p2")]
+
+
+async def test_fetch_daily_skips_profile_dns_policies_when_subsystem_off() -> None:
+    sdk = FakeSDK(dict(_DAILY_ROUTES))
+    hub = build_hub(sdk=sdk)
+    for premium_dns in (None, {"dns_policies_enabled": False}, {"capable": True}):
+        network = {"url": NETWORK_URL, "resources": {}, "premium_dns": premium_dns}
+        config = eero_api.EeroUpdateConfig(profiles=["p1"], get_schedules=True)
+        daily = await hub.fetch_daily(NETWORK_ID, network, config)
+        assert "profile_dns_policies" not in daily
+    assert not any(m == "get_profile_dns_policies" for _d, m, _a, _kw in sdk.calls)
+
+
+def test_assemble_carries_profile_dns_policies_onto_the_network() -> None:
+    hub = build_hub()
+    fast = {NETWORK_ID: {"network": {"url": NETWORK_URL, "name": "N"}}}
+    daily = {NETWORK_ID: {"profile_dns_policies": {"p1": {"x": 1}}}}
+    account = hub.assemble(None, fast, {}, daily)
+    assert account.networks[0].data["profile_dns_policies"] == {"p1": {"x": 1}}

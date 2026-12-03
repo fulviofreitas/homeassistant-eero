@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from datetime import time as _time
 
+from eero.api.dns_policies import PROFILE_CONTENT_FILTER_FLAGS
+import pytest
+
 from helpers import FakeSDK, build_hub, eero_api
 
 NETWORK_ID = "1234567"
@@ -401,34 +404,137 @@ def test_block_properties_missing_filters_are_none() -> None:
     assert profile.youtube_restricted is None
 
 
-async def test_block_setters_post_expected_json() -> None:
-    url = f"{NETWORK_URL}/dns_policies/profiles/p1"
-    sdk = FakeSDK({f"POST {url}": {}})
+async def test_content_filter_setters_use_the_sdk_setter() -> None:
+    """Each switch sends its one flag through set_profile_content_filters (8.5.0)."""
+    sdk = FakeSDK({"dns_policies.set_profile_content_filters": {}})
     hub = build_hub(sdk=sdk)
     profile = make_profile(hub)
 
-    await profile.async_set_block_gaming_content(True)
-    await profile.async_set_block_illegal_content(True)
-    await profile.async_set_block_messaging_content(True)
-    await profile.async_set_block_pornographic_content(True)
-    await profile.async_set_block_shopping_content(True)
-    await profile.async_set_block_social_content(True)
-    await profile.async_set_block_streaming_content(True)
-    await profile.async_set_block_violent_content(True)
-    await profile.async_set_safe_search_enabled(True)
-    await profile.async_set_youtube_restricted(True)
+    for flag in sorted(PROFILE_CONTENT_FILTER_FLAGS):
+        await getattr(profile, f"async_set_{flag}")(True)
 
-    bodies = [kw.get("json") for _d, _m, _a, kw in sdk.calls]
-    assert {"block_gaming_content": True} in bodies
-    assert {"block_illegal_content": True} in bodies
-    assert {"block_messaging_content": True} in bodies
-    assert {"block_pornographic_content": True} in bodies
-    assert {"block_shopping_content": True} in bodies
-    assert {"block_social_content": True} in bodies
-    assert {"block_streaming_content": True} in bodies
-    assert {"block_violent_content": True} in bodies
-    assert {"safe_search_enabled": True} in bodies
-    assert {"youtube_restricted": True} in bodies
+    sent = [
+        (args[0], args[1], args[2])
+        for domain, method, args, _kw in sdk.calls
+        if (domain, method) == ("dns_policies", "set_profile_content_filters")
+    ]
+    assert sent == [(NETWORK_ID, "p1", {flag: True}) for flag in sorted(PROFILE_CONTENT_FILTER_FLAGS)]
+
+
+def test_every_sdk_content_filter_flag_has_a_profile_property() -> None:
+    """The integration exposes exactly eero-api's ten profile content-filter flags."""
+    profile = make_profile(build_hub())
+    for flag in PROFILE_CONTENT_FILTER_FLAGS:
+        assert hasattr(type(profile), flag)
+        assert hasattr(type(profile), f"async_set_{flag}")
+
+
+def test_content_filters_prefer_the_daily_dns_policies_read() -> None:
+    """The get_profile_dns_policies read wins over the profile envelope's copy."""
+    hub = build_hub()
+    network = eero_api.network.EeroNetwork(
+        hub,
+        None,
+        {
+            "url": NETWORK_URL,
+            "profile_dns_policies": {
+                "p1": {"unified_content_filters": {"dns_policies": {"block_gaming_content": True}}}
+            },
+        },
+    )
+    profile = eero_api.profile.EeroProfile(
+        hub,
+        network,
+        {
+            "url": f"{NETWORK_URL}/profiles/p1",
+            "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
+        },
+    )
+    assert profile.block_gaming_content is True
+    # A flag the read does not report is unknown, not taken from the envelope.
+    assert profile.youtube_restricted is None
+
+
+def test_content_filters_fall_back_to_the_profile_envelope() -> None:
+    """Without a daily read (or a failed one), the envelope's flags are used."""
+    hub = build_hub()
+    network = eero_api.network.EeroNetwork(
+        hub, None, {"url": NETWORK_URL, "profile_dns_policies": {"p1": None}}
+    )
+    profile = eero_api.profile.EeroProfile(
+        hub,
+        network,
+        {
+            "url": f"{NETWORK_URL}/profiles/p1",
+            "unified_content_filters": {"dns_policies": {"safe_search_enabled": True}},
+        },
+    )
+    assert profile.safe_search_enabled is True
+
+
+@pytest.mark.parametrize("days", [
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    ["monday", "tuesday", "wednesday", "thursday", "friday"],
+    ["MONDAY", "Tuesday", "wednesday", "Thursday", "friday"],
+])
+def test_bedtime_weekday_matched_in_any_case(days) -> None:
+    """The API stores capitalised days (eero-api 8.4.4); older pauses may not."""
+    hub = build_hub()
+    network = eero_api.network.EeroNetwork(
+        hub,
+        None,
+        {
+            "url": NETWORK_URL,
+            "schedules": {
+                "p1": [
+                    {
+                        "url": f"{NETWORK_URL}/profiles/p1/schedules/1",
+                        "name": "Bedtime",
+                        "days": days,
+                        "start": "21:00",
+                        "end": "06:30",
+                        "enabled": True,
+                    },
+                    {
+                        "url": f"{NETWORK_URL}/profiles/p1/schedules/2",
+                        "name": "bedtime",
+                        "days": ["Saturday", "Sunday"],
+                        "start": "23:00",
+                        "end": "08:00",
+                        "enabled": False,
+                    },
+                ]
+            },
+        },
+    )
+    profile = eero_api.profile.EeroProfile(hub, network, {"url": f"{NETWORK_URL}/profiles/p1"})
+    assert profile.bedtime_enabled is True
+    assert profile.bedtime_weekday_start == _time(21, 0)
+    assert profile.bedtime_weekend_end == _time(8, 0)
+
+
+async def test_bedtime_writes_pass_the_pause_never_the_profile() -> None:
+    """update_schedule gets the pause element (its own URL), never a profile envelope."""
+    sdk = FakeSDK({"schedule.update_schedule": {}})
+    hub = build_hub(sdk=sdk)
+    pause = {
+        "url": f"{NETWORK_URL}/profiles/p1/schedules/1",
+        "name": "Bedtime",
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        "start": "22:00",
+        "end": "07:00",
+        "enabled": True,
+    }
+    network = eero_api.network.EeroNetwork(
+        hub, None, {"url": NETWORK_URL, "schedules": {"p1": [pause]}}
+    )
+    profile = eero_api.profile.EeroProfile(hub, network, {"url": f"{NETWORK_URL}/profiles/p1"})
+
+    await profile.async_set_bedtime_weekday_start(_time(21, 30))
+    await profile.async_set_bedtime_enabled(False)
+
+    updates = [(a, kw) for d, m, a, kw in sdk.calls if (d, m) == ("schedule", "update_schedule")]
+    assert updates == [((pause,), {"start": "21:30"}), ((pause,), {"enabled": False})]
 
 
 def test_blocked_applications_count_and_block_apps_enabled() -> None:
