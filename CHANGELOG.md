@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.3.3](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.2...v2.3.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update eero-api to 8.5.2 ([#44](https://github.com/fulviofreitas/homeassistant-eero/issues/44)) ([70a9358](https://github.com/fulviofreitas/homeassistant-eero/commit/70a9358ffc915ce465b75773d91601f807692f30))
+
 ## [2.3.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.1...v2.3.2) (2026-12-01)
 
 
