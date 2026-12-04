@@ -472,6 +472,14 @@ def test_content_filters_fall_back_to_the_profile_envelope() -> None:
     assert profile.safe_search_enabled is True
 
 
+def test_bedtime_day_sets_match_the_sdk_bedtime_setters() -> None:
+    """The local day sets equal what set_weekday/weekend_bedtime create."""
+    import eero.api.schedule as sdk_schedule
+
+    assert tuple(sdk_schedule.WEEKDAYS) == eero_api.profile.WEEKDAYS
+    assert tuple(sdk_schedule.WEEKEND) == eero_api.profile.WEEKEND
+
+
 @pytest.mark.parametrize("days", [
     ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
     ["monday", "tuesday", "wednesday", "thursday", "friday"],
