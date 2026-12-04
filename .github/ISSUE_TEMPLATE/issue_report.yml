@@ -1,0 +1,100 @@
+name: 🏠 Issue Report
+description: Tell us what's going wrong with the integration (or what you'd love to see)
+title: "[<TYPE>]: <short description>"
+labels: ["triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        👋 Hey, thanks for taking a moment to file this! Sorry you ran into something — the more you can share below, the faster we can help. No pressure to fill every field, just whatever you've got handy.
+
+        > 🔒 A quick heads up: please scrub any secrets (session tokens, cookies, email addresses, phone numbers, personal IPs, MAC addresses) before posting. Home Assistant diagnostics downloads can contain them.
+
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: 🏷️ What kind of issue is this?
+      options:
+        - 🐛 Bug — something works incorrectly
+        - 🔐 Authentication / login problem
+        - 📊 Missing or wrong entity / sensor value
+        - ❓ Question / how-to
+        - ✨ Feature request
+        - 📚 Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: 📍 Where did you run into it?
+      options:
+        - Setup / config flow (adding or re-authenticating the integration)
+        - Entities (sensors, switches, device trackers, …)
+        - Services / actions
+        - Installation (HACS or manual)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 💬 What happened? What did you expect?
+      placeholder: I tried to do X, expected Y, but got Z instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 🔁 How can we reproduce it?
+      description: The steps you took, the entity IDs involved, or the service call you ran.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: error
+    attributes:
+      label: ⚠️ Error message or log
+      description: |
+        For more detail, turn on debug logs and reproduce the problem:
+        - UI: Settings → Devices & services → eero → ⋮ → Enable debug logging
+        - YAML: `logger:` → `logs:` → `custom_components.eero: debug`
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: versions
+    attributes:
+      label: 📦 Versions
+      description: Integration version (HACS or `manifest.json`) and Home Assistant version (Settings → About)
+      placeholder: homeassistant-eero 2.3.4, Home Assistant 2026.10.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: 💻 Home Assistant installation type
+      options:
+        - 🏠 Home Assistant OS
+        - 🐳 Container
+        - 🧩 Supervised
+        - 🐍 Core (Python venv)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 🎁 Anything else?
+      description: Workarounds you tried, related issues, screenshots, diagnostics — anything that might help.
+    validations:
+      required: false
