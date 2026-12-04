@@ -11,6 +11,12 @@ This file covers two forks:
 
 ## Unreleased
 
+### Changes
+
+- Repairs warnings now use network numbers instead of eero network IDs, to
+  keep the IDs out of diagnostics downloads. Warnings you had ignored may
+  appear once more after updating; ignore them again to hide them.
+
 ## [2.3.4](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.3...v2.3.4) (2026-12-04)
 
 
