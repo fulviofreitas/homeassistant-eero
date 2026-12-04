@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from operator import attrgetter
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
@@ -325,6 +326,7 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="forwards",
         tier=TIER_DAILY,
+        extra_attrs={"forwards": attrgetter("forward_ids")},
     ),
     EeroSensorEntityDescription(
         key="gateway_ip",
@@ -377,6 +379,7 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="reservations",
         tier=TIER_DAILY,
+        extra_attrs={"reservations": attrgetter("reservation_ids")},
     ),
     EeroSensorEntityDescription(
         key="signal",

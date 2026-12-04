@@ -292,7 +292,7 @@
                 },
                 "reservation": {
                     "name": "Reserva",
-                    "description": "(Obrigatório) O ID da própria reserva, conforme informado pela API do eero."
+                    "description": "(Obrigatório) O ID da própria reserva. Ele aparece, com a descrição, no atributo `reservations` do sensor Reservas da rede."
                 },
                 "delete_forwards": {
                     "name": "Excluir redirecionamentos",
@@ -344,7 +344,7 @@
                 },
                 "forward": {
                     "name": "Redirecionamento",
-                    "description": "(Obrigatório) O ID do próprio redirecionamento, conforme informado pela API do eero."
+                    "description": "(Obrigatório) O ID do próprio redirecionamento. Ele aparece, com a descrição, no atributo `forwards` do sensor Redirecionamentos de porta da rede."
                 }
             }
         },
@@ -594,7 +594,12 @@
                 "name": "Resumo de uso de dados dos eeros"
             },
             "forward_count": {
-                "name": "Redirecionamentos de porta"
+                "name": "Redirecionamentos de porta",
+                "state_attributes": {
+                    "forwards": {
+                        "name": "IDs dos redirecionamentos"
+                    }
+                }
             },
             "gateway_ip": {
                 "name": "IP do gateway",
@@ -632,7 +637,12 @@
                 "name": "IP público"
             },
             "reservation_count": {
-                "name": "Reservas"
+                "name": "Reservas",
+                "state_attributes": {
+                    "reservations": {
+                        "name": "IDs das reservas"
+                    }
+                }
             },
             "signal": {
                 "name": "Intensidade do sinal"

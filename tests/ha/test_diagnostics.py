@@ -32,6 +32,14 @@ async def test_diagnostics_download_excludes_provider_identifiers(
                 {"url": f"{NETWORK_URL}/devices/020000001234", "mac": "02:00:00:00:12:34",
                  "hostname": "synthetic-hostname"},
             ],
+            "reservations.get_reservations": [
+                {"url": f"{NETWORK_URL}/reservations/8800551", "description": "synthetic-printer",
+                 "ip": "192.0.2.77", "mac": "02:00:00:00:77:77"},
+            ],
+            "forwards.get_forwards": [
+                {"url": f"{NETWORK_URL}/forwards/9900661", "description": "synthetic-forward",
+                 "ip": "192.0.2.77"},
+            ],
         }
     )
     data = entry_data(user_token="synthetic-token", login="synthetic@example.invalid")
@@ -67,6 +75,8 @@ async def test_diagnostics_download_excludes_provider_identifiers(
         NETWORK_ID, MISSING_NETWORK, "synthetic-token", "synthetic@example.invalid",
         "synthetic-ssid", "192.0.2.10", "synthetic-provider-secret", "02:00:00:00:12:34",
         "synthetic-hostname", "synthetic-private-option", "synthetic-account-id",
+        "8800551", "9900661", "synthetic-printer", "synthetic-forward", "192.0.2.77",
+        "02:00:00:00:77:77",
     ):
         assert private_value not in body
         assert private_value not in filename
@@ -85,4 +95,6 @@ async def test_diagnostics_download_excludes_provider_identifiers(
     assert list(networks) == ["network_1", "network_2"]
     assert networks["network_1"]["reported"] is True
     assert networks["network_1"]["clients"] == 1
+    assert networks["network_1"]["reservations"] == 1
+    assert networks["network_1"]["port_forwards"] == 1
     assert networks["network_2"]["reported"] is False

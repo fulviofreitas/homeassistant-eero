@@ -47,6 +47,21 @@ type EeroEntityResource = (
 # writes too until eero-api 8.4.3 / 8.5.0 gave them working setters.)
 
 
+def _ids_with_descriptions(block: Any) -> dict[str, str]:
+    """Map each listed entry's bare trailing ID to its description.
+
+    The ID is the last segment of the entry's ``url``; the rest of the URL
+    (which holds the network ID), the IP and the MAC are left out.
+    """
+    entries = block.get("data") if isinstance(block, dict) else None
+    labels: dict[str, str] = {}
+    for entry in entries or []:
+        url = entry.get("url") if isinstance(entry, dict) else None
+        if isinstance(url, str) and (bare_id := url.rstrip("/").rsplit("/", 1)[-1]):
+            labels[bare_id] = str(entry.get("description") or "")
+    return labels
+
+
 def _same_dns_servers(current: list[str], target: list[str]) -> bool:
     """Compare DNS server lists order-insensitively.
 
@@ -567,6 +582,11 @@ class EeroNetwork(EeroResource):
             return None
         return reservations.get("count")
 
+    @property
+    def reservation_ids(self) -> dict[str, str]:
+        """DHCP reservation ID to description, from the daily-tier reservations read."""
+        return _ids_with_descriptions(self.data.get("reservations"))
+
     async def async_create_reservation(self, reservation_data: dict[str, Any]) -> None:
         """Create a DHCP reservation. Fields: description, ip, mac, public_static_ip.
 
@@ -608,6 +628,11 @@ class EeroNetwork(EeroResource):
         if not isinstance(forwards, dict):
             return None
         return forwards.get("count")
+
+    @property
+    def forward_ids(self) -> dict[str, str]:
+        """Port forward ID to description, from the daily-tier forwards read."""
+        return _ids_with_descriptions(self.data.get("forwards"))
 
     async def async_create_port_forward(self, forward_data: dict[str, Any]) -> None:
         """Create a port forward.

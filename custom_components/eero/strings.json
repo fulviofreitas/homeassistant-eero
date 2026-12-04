@@ -292,7 +292,7 @@
                 },
                 "reservation": {
                     "name": "Reservation",
-                    "description": "(Required) The reservation's own ID, as reported by the eero API."
+                    "description": "(Required) The reservation's own ID. It is listed, with its description, in the `reservations` attribute of the network's Reservations sensor."
                 },
                 "delete_forwards": {
                     "name": "Delete forwards",
@@ -344,7 +344,7 @@
                 },
                 "forward": {
                     "name": "Forward",
-                    "description": "(Required) The forward's own ID, as reported by the eero API."
+                    "description": "(Required) The forward's own ID. It is listed, with its description, in the `forwards` attribute of the network's Port forwards sensor."
                 }
             }
         },
@@ -594,7 +594,12 @@
                 "name": "Eeros data usage summary"
             },
             "forward_count": {
-                "name": "Port forwards"
+                "name": "Port forwards",
+                "state_attributes": {
+                    "forwards": {
+                        "name": "Port forward IDs"
+                    }
+                }
             },
             "gateway_ip": {
                 "name": "Gateway IP",
@@ -632,7 +637,12 @@
                 "name": "Public IP"
             },
             "reservation_count": {
-                "name": "Reservations"
+                "name": "Reservations",
+                "state_attributes": {
+                    "reservations": {
+                        "name": "Reservation IDs"
+                    }
+                }
             },
             "signal": {
                 "name": "Signal Strength"
