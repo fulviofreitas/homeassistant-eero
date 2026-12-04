@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import pytest
 
 from eero.exceptions import EeroAuthenticationException, EeroException, EeroRateLimitException
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.eero.const import (
     CONF_ACTIVITY,
@@ -109,6 +110,24 @@ async def test_auth_failure_on_first_refresh_starts_reauth(hass, sdk_factory) ->
     assert entry.state is ConfigEntryState.SETUP_ERROR
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert any(flow["context"].get("source") == "reauth" for flow in flows)
+
+
+async def test_empty_network_during_setup_recovers_on_native_retry(
+    hass, sdk_factory, freezer
+) -> None:
+    """An empty first poll schedules a retry that can load the entry."""
+    sdk = sdk_factory({"networks.get_network": {}})
+    entry = make_entry(hass)
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+    sdk.set_route("networks.get_network", network_envelope())
+    freezer.tick(timedelta(seconds=10))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_rate_limit_doubles_the_fast_interval_and_resets_on_success(

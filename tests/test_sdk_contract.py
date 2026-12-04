@@ -265,9 +265,19 @@ async def test_account_read(wire) -> None:
     assert account["name"] == "Owner"
 
 
+async def test_fast_tier_rejects_empty_network_body(wire) -> None:
+    session, hub, _models = wire
+
+    with pytest.raises(eero_api.EeroException, match="returned no data"):
+        await hub.fetch_fast(NETWORK_ID, eero_api.EeroUpdateConfig(get_devices=True))
+
+    assert [(method, path) for method, path, _body in session.requests] == [("GET", NETWORK_URL)]
+
+
 async def test_fast_tier_reads(wire) -> None:
     """A fast poll reads the network, its clients and profiles (and eeros if not embedded)."""
     session, hub, _models = wire
+    session.data = {"url": NETWORK_URL}
 
     await hub.fetch_fast(
         NETWORK_ID, eero_api.EeroUpdateConfig(get_devices=True, profiles=["P1"])
