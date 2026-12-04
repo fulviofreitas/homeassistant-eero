@@ -11,12 +11,6 @@ This file covers two forks:
 
 ## Unreleased
 
-### Changes
-
-- Repairs warnings now use network numbers instead of eero network IDs, to
-  keep the IDs out of diagnostics downloads. Warnings you had ignored may
-  appear once more after updating; ignore them again to hide them.
-
 ## [2.4.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.4...v2.4.0) (2026-12-04)
 
 
@@ -31,6 +25,12 @@ This file covers two forks:
 * **diagnostics:** protect Eero exports and read Ethernet port status ([#41](https://github.com/fulviofreitas/homeassistant-eero/issues/41)) ([45c9104](https://github.com/fulviofreitas/homeassistant-eero/commit/45c91042900f743afbac71e7bd002df874b8ac5a))
 * **migration:** preserve selected legacy Eero clients on upgrade ([#36](https://github.com/fulviofreitas/homeassistant-eero/issues/36)) ([64e15e4](https://github.com/fulviofreitas/homeassistant-eero/commit/64e15e40a8f17137dbf4541e79f851d29a9956ba))
 * **sensor:** list reservation and port-forward IDs on their count sensors ([342b2f6](https://github.com/fulviofreitas/homeassistant-eero/commit/342b2f67e6f5b7381c1cde1ae9280c8f02c55768)), closes [#53](https://github.com/fulviofreitas/homeassistant-eero/issues/53)
+
+### Changes
+
+- Repairs warnings now use network numbers instead of eero network IDs, to
+  keep the IDs out of diagnostics downloads. Warnings you had ignored may
+  appear once more after updating; ignore them again to hide them.
 
 ## [2.3.4](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.3...v2.3.4) (2026-12-04)
 
