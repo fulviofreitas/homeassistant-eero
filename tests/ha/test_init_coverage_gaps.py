@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.eero import async_migrate_entry, async_remove_config_entry_device
@@ -285,3 +287,91 @@ async def test_device_cleanup_removes_a_device_no_longer_configured(hass, sdk_fa
     await hass.async_block_till_done()
 
     assert registry.async_get(stray.id) is None
+
+
+@pytest.mark.parametrize("selection_source", ["options", "data", "nested"])
+async def test_legacy_upgrade_keeps_selected_client_records(
+    hass, sdk_factory, selection_source
+) -> None:
+    """Native setup reuses selected device and entity records before pruning."""
+    from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+
+    from custom_components.eero.const import (
+        MODEL_CLIENT_LEGACY,
+        MODEL_CLIENT_WIRED,
+        MODEL_CLIENT_WIRELESS,
+    )
+
+    sdk_factory({"blacklist.get_blacklist": []})
+    ambiguous_id = "11700"
+    selected = {
+        CONF_WIRED_CLIENTS: ["11500", ambiguous_id],
+        CONF_WIRELESS_CLIENTS: ["11600", ambiguous_id],
+    }
+    data = {CONF_USER_TOKEN: "OLD-TOKEN", CONF_NETWORKS: [NETWORK_ID]}
+    options = {}
+    if selection_source == "options":
+        options.update(selected)
+    elif selection_source == "data":
+        data.update(selected)
+    else:
+        options[CONF_RESOURCES] = {NETWORK_ID: selected}
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=1, minor_version=0, data=data, options=options,
+    )
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    area = ar.async_get(hass).async_create("Test area")
+    parent = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, NETWORK_ID)}, model="Network",
+    )
+
+    originals = []
+    for key, model in (
+        (CONF_WIRED_CLIENTS, MODEL_CLIENT_WIRED),
+        (CONF_WIRELESS_CLIENTS, MODEL_CLIENT_WIRELESS),
+    ):
+        client_id = selected[key][0]
+        device = devices.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, client_id)},
+            via_device_id=parent.id,
+            model=MODEL_CLIENT_LEGACY,
+        )
+        devices.async_update_device(device.id, area_id=area.id)
+        entity = entities.async_get_or_create(
+            "binary_sensor", DOMAIN, f"{NETWORK_ID}-{client_id}-connected",
+            config_entry=entry, device_id=device.id, disabled_by=er.RegistryEntryDisabler.USER,
+        )
+        entity = entities.async_update_entity(
+            entity.entity_id, name=f"Custom {model}", hidden_by=er.RegistryEntryHider.USER,
+        )
+        originals.append((device.id, entity, model))
+
+    unselected = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "unselected")},
+        via_device_id=parent.id,
+        model=MODEL_CLIENT_LEGACY,
+    )
+    ambiguous = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, ambiguous_id)},
+        via_device_id=parent.id,
+        model=MODEL_CLIENT_LEGACY,
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.version == 3
+    migrated = entry.options[CONF_RESOURCES][NETWORK_ID]
+    assert {key: migrated[key] for key in selected} == selected
+    assert devices.async_get(unselected.id) is None
+    assert devices.async_get(ambiguous.id) is None
+
+    for device_id, entity, model in originals:
+        device = devices.async_get(device_id)
+        assert device is not None
+        assert device.model == model
+        assert device.area_id == area.id
+        assert entities.async_get(entity.entity_id) == entity
