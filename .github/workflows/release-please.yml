@@ -73,3 +73,56 @@ jobs:
         with:
           files: eero.zip
           tag_name: ${{ needs.release-please.outputs.tag-name }}
+
+  credit-contributors:
+    name: Credit contributors in the release notes
+    needs: release-please
+    if: needs.release-please.outputs.release-created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Edits the GitHub release text; reads commits and their pull requests.
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # The squash commit of a release PR credits only its own authors (the
+      # release bot), so contributors whose PRs ship in the release are
+      # thanked in the release text instead. Skips the repository owner and
+      # bots; does nothing if the section is already there.
+      - name: Add a Contributors section
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          TAG: ${{ needs.release-please.outputs.tag-name }}
+        run: |
+          set -euo pipefail
+          body=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
+          if grep -q '^### Contributors' <<<"$body"; then
+            echo "Contributors section already present"; exit 0
+          fi
+          # release-please's heading links compare/<previous>...<this tag>.
+          range=$(grep -oE 'compare/[^)[:space:]]+\.\.\.[^)[:space:]]+' <<<"$body" | head -1 || true)
+          if [ -z "$range" ]; then
+            echo "No compare link in the release text (first release?)"; exit 0
+          fi
+          range=${range#compare/}
+          shas=$(gh api "repos/$REPO/compare/$range" --paginate --jq '.commits[].sha')
+          credits=$(
+            for sha in $shas; do
+              gh api "repos/$REPO/commits/$sha/pulls" \
+                --jq '.[] | select(.merged_at != null and .user.type == "User") | "\(.user.login) \(.number)"'
+            done | sort -u | sort -k2,2n | awk -v owner="$OWNER" -v repo="$REPO" '
+              $1 != owner {
+                link = "[#" $2 "](https://github.com/" repo "/pull/" $2 ")"
+                if (count[$1]++) { prs[$1] = prs[$1] ", " link }
+                else { prs[$1] = link; who[++n] = $1 }
+              }
+              END { for (i = 1; i <= n; i++) print "* Thanks to @" who[i] " for " prs[who[i]] "." }'
+          )
+          if [ -z "$credits" ]; then
+            echo "No outside contributors in this release"; exit 0
+          fi
+          printf '%s\n\n### Contributors\n\n%s\n' "$body" "$credits" > notes.md
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
+          cat notes.md
