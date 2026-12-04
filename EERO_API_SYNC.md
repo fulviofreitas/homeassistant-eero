@@ -93,8 +93,10 @@ other workloads exceeded the shared pod's memory limit):
 
 CI on PR #44 (commit `0707972`, run 47219479607) passed every check: Ruff,
 Hassfest, HACS validation, Pytest 3.13, Pytest HA 2026.8.0 and 2026.10.0,
-mypy, DCO and Codacy. The PR is left unmerged: eero-api updates are configured
-to need review (`automerge: false` in `.github/renovate.json5`).
+mypy, DCO and Codacy. eero-api updates need review (`automerge: false` in
+`.github/renovate.json5`), so the PR was merged only after it was approved:
+squash commit `70a9358`, whose CI on `main` passed every job. It shipped in
+release 2.3.3 (#45).
 
 ## Outstanding
 
