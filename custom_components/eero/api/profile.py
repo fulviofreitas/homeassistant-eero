@@ -6,8 +6,6 @@ from datetime import datetime, time
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, cast
 
-from eero.api.schedule import WEEKDAYS, WEEKEND
-
 from .client import EeroClient
 from .resource import EeroResource
 
@@ -20,7 +18,13 @@ if TYPE_CHECKING:
 #: Day names are compared case-insensitively: the API stores and requires
 #: capitalised names ("Monday"), which eero-api's WEEKDAYS/WEEKEND use from
 #: 8.4.4 on (lowercase before), and older pauses may carry either form.
+#: The sets are spelled out here rather than imported: since 8.5.3,
+#: eero.api.schedule only imports WEEKDAYS/WEEKEND from its private _days
+#: module without re-exporting them. They must match the day sets that
+#: set_weekday_bedtime/set_weekend_bedtime create, which a test checks.
 _BEDTIME_NAME = "bedtime"
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+WEEKEND = ("Saturday", "Sunday")
 _WEEKDAYS = frozenset(day.lower() for day in WEEKDAYS)
 _WEEKEND = frozenset(day.lower() for day in WEEKEND)
 _DEFAULT_BEDTIME_START = "22:00"
