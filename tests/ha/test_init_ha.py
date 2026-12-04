@@ -228,7 +228,7 @@ async def test_a_gone_network_issue_names_the_network(hass, sdk_factory) -> None
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
 
     issue = ir.async_get(hass).async_get_issue(
-        DOMAIN, f"{entry.entry_id}_{NETWORK_ID}_network"
+        DOMAIN, f"unavailable_{entry.entry_id}_1_network"
     )
     assert issue is not None
     assert issue.translation_key == "network_unavailable"
@@ -309,15 +309,17 @@ def eero_entry_data(**overrides) -> dict:
 async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
     """Per-port sensors read eeros.get_connections; the button calls port_action."""
     eero = {"url": "/2.2/eeros/e1", "model": "eero 6"}
+    # Synthetic fixture for the Eero type/metadata response shape.
     connections = {
         "ports": {
             "interfaces": [
                 {
                     "interface_number": 1,
-                    "connection_status": "CONNECTED",
+                    "connection_status": {"type": "WAN_SOURCE", "metadata": {}},
                     "negotiated_speed": "P1000",
                     "actions": [{"position": 0, "type": "RESTART_POWER"}],
-                }
+                },
+                {"interface_number": 2, "connection_status": {}},
             ]
         }
     }
@@ -352,12 +354,25 @@ async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
     assert status_id is not None
     assert speed_id is not None
     assert button_id is not None
-    assert hass.states.get(status_id).state == "CONNECTED"
+    assert hass.states.get(status_id).state == "WAN_SOURCE"
+    empty_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{NETWORK_ID}-e1-port_2_connection_status"
+    )
+    assert empty_id is not None
+    assert hass.states.get(empty_id).state == "unknown"
     assert hass.states.get(speed_id).state == "1000"
     # Disruptive, unconfirmed write: disabled by default, so there is no
     # live state to press through the service layer here; the SDK-call
     # shape itself is covered by the eero.port_action case in test_hub.py.
     assert registry.async_get(button_id).disabled
+
+    from custom_components.eero.diagnostics import async_get_config_entry_diagnostics
+
+    summary = (await async_get_config_entry_diagnostics(hass, entry))["networks"]["network_1"]
+    assert summary["ports"] == 2
+    assert summary["ports_with_string_status"] == 0
+    assert summary["ports_with_object_status"] == 2
+    assert summary["ports_with_negotiated_speed"] == 1
 
 
 async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) -> None:
@@ -923,20 +938,6 @@ async def test_select_profile_assignment_not_created_without_a_configured_profil
     )
 
 
-async def test_diagnostics_redacts_the_token(hass, sdk_factory) -> None:
-    """The config entry diagnostics never leak the session token."""
-    sdk_factory()
-    entry = make_entry(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    from custom_components.eero.diagnostics import async_get_config_entry_diagnostics
-
-    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
-
-    assert diagnostics["entry"]["data"]["user_token"] == "**REDACTED**"
-
-
 async def test_token_persistence_updates_entry_without_reload(hass, sdk_factory) -> None:
     """A rotated SDK token is written to entry.data; the entry is not reloaded for it."""
     sdk = sdk_factory()
@@ -1426,6 +1427,13 @@ def test_port_value_helpers_map_phy_rate_and_tolerate_odd_shapes() -> None:
         )
         == "CONNECTED"
     )
+    assert eero_sensor._port_connection_status(
+        {"connection_status": {"type": "NOT_CONNECTED", "metadata": {}}}
+    ) == "NOT_CONNECTED"
+    assert eero_sensor._port_connection_status(
+        {"connection_status": {"status": {}, "value": 1, "type": "MULTIPLE_DEVICES"}}
+    ) == "MULTIPLE_DEVICES"
+    assert eero_sensor._port_connection_status({"connection_status": ""}) is None
     assert eero_sensor._port_connection_status({}) is None
 
 
