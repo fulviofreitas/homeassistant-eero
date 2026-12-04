@@ -17,5 +17,5 @@
   "requirements": [
     "eero-api==8.5.2"
   ],
-  "version": "2.3.2"
+  "version": "2.3.3"
 }
