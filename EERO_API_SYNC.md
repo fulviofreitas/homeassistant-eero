@@ -1,4 +1,4 @@
-# eero-api 8.4.1 → 8.5.2 sync
+# eero-api 8.4.1 → 8.5.3 sync
 
 Adoption of [eero-api](https://github.com/fulviofreitas/eero-api) v8.4.2–v8.5.2
 in this integration, built on the Renovate PR #44 (`deps/eero-api`, which
@@ -22,7 +22,7 @@ container fix, and the cache changes. They do not reach the integration.
 | 8.4.3 (#212) `set_sqm` sends `{"sqm": <bool>}` | The SQM switch was **not** broken here: it used a raw `PUT …/settings` with the same JSON body to avoid the SDK's broken query-parameter form. | Workaround removed. `EeroNetwork.async_set_sqm` calls `sdk.sqm.set_sqm(network_id, value, parent=network)`. `tests/test_sdk_contract.py` proves the request on the wire is unchanged. The switch already re-reads the fast tier after a write (read-compare-skip, then refresh). |
 | 8.4.4 (#213) `get_schedules` reads the profile's `schedule` array | Under 8.4.1 the daily tier's `get_schedules` hit the `/schedules` collection, which answers 404. `call_optional` turned that into `[]`, so the Bedtime switch always read *off*, the times read *unknown*, and turning Bedtime on created a new pause every time. | Fixed by the bump; no code needed for the read. The saved-response name now points at the profile path. |
 | 8.4.4 capitalised `ALL_DAYS`/`WEEKDAYS`/`WEEKEND`, input normalised | **Breaking for this integration**: `_bedtime_entries` compared a pause's days to `frozenset(WEEKDAYS)` case-sensitively. | Days are now compared case-insensitively on both sides (`api/profile.py`), so capitalised (API), lowercase and mixed-case pauses all match. |
-| 8.4.4 `update_schedule` reads, merges and sends all five fields; an omitted `enabled` no longer re-enables a pause | Fixes the time entities: a start/end edit on a disabled pause no longer re-enables it. | The pause element (its own `url`), never a profile envelope, is passed to `update_schedule`; a new test pins this. The SDK still logs its uncharacterised-write warning. README notes the non-atomic merge. |
+| 8.4.4 `update_schedule` reads, merges and sends all five fields; an omitted `enabled` no longer re-enables a pause | Fixes the time entities: a start/end edit on a disabled pause no longer re-enables it. | The pause element (its own `url`), never a profile envelope, is passed to `update_schedule`; a new test pins this. From 8.5.3 the all-five-field PUT is live-verified and no longer logs a warning. README notes the non-atomic merge. |
 | 8.4.4 `delete_schedule`/`update_schedule` refuse non-schedule envelopes | The integration never deletes pauses. It passes only schedule elements to `update_schedule`. | None needed. A refusal would surface as an `api_error` action error. |
 | 8.4.4 schedule/bedtime writes invalidate the profile cache; cache keys normalised | Facade cache only; `EeroAPI` has no cache. | None. Bedtime entities already refresh the daily tier after a write (`tier=TIER_DAILY`, `request_refresh=True`). |
 | 8.5.0 (#214) `get_profile_dns_policies`, `set_profile_content_filters` (10 flags, `PROFILE_CONTENT_FILTER_FLAGS`, uncharacterised write) | The integration already had the ten switches. They used raw `POST …/dns_policies/profiles/{id}`, gated only on eero Plus, and read their state from the profile envelope. | Writes now go through `sdk.dns_policies.set_profile_content_filters(network_id, profile_id, {flag: value})`, with the wire request unchanged. State comes from a new daily-tier `get_profile_dns_policies` read per configured profile, falling back to the profile envelope. The switches are available only while `premium_dns.dns_policies_enabled` is true, and both tiers are re-read after a write. Documented as an uncharacterised write in the README. |
@@ -98,14 +98,40 @@ mypy, DCO and Codacy. eero-api updates need review (`automerge: false` in
 squash commit `70a9358`, whose CI on `main` passed every job. It shipped in
 release 2.3.3 (#45).
 
+## 8.5.3 follow-up
+
+eero-api [v8.5.3](https://github.com/fulviofreitas/eero-api/releases/tag/v8.5.3)
+(#223) was adopted separately, after 2.3.3 shipped 8.5.2. No Renovate PR had
+been opened for it, so the bump was made by hand on `deps/eero-api-8.5.3`.
+
+| Upstream change | Impact on this integration | Action |
+| --- | --- | --- |
+| Power-saving schedule writes send capitalised days; create/update/delete live-verified | None: the integration uses only the power-saving on/off toggle (`set_power_saving`), which is unchanged. | None. |
+| `update_schedule` all-five-field PUT live-verified; no more warning | The Bedtime time entities and switch stop logging an SDK warning on each change. | None needed in code; the docs above are updated. |
+| Profile create/delete live-verified | Not used. | None. |
+| `set_profile_content_filters`: 2xx with no change observed while `dns_policies_enabled` is false | Confirms the availability gate. | None. |
+| `ALL_DAYS`/`WEEKDAYS`/`WEEKEND` moved to the private `eero.api._days`; `eero.api.schedule` imports them without re-exporting | **Breaks this repo's strict mypy** (`profile.py` imported them from `eero.api.schedule`), though it still works at runtime. | `api/profile.py` defines `WEEKDAYS`/`WEEKEND` itself instead of importing a private module. A new test asserts they equal the SDK's values, so the bedtime matching still follows what `set_weekday_bedtime`/`set_weekend_bedtime` create. |
+| `client.py` changes | Docstrings only. | None. |
+
+Files touched: the three `eero-api` pins and `quality_scale.yaml`,
+`custom_components/eero/api/profile.py`, `tests/test_profile_properties.py`,
+this file.
+
+Verification (one test file per process): ruff clean; mypy clean on HA
+2026.10.0; pytest standalone 352 passed; `tests/ha` 191 passed on HA 2026.8.0
+and 191 on HA 2026.10.0.
+
 ## Outstanding
 
 - `set_profile_content_filters` is still uncharacterised upstream: the request
-  shape follows a reported measurement, and a 200 may not mean it applied. The
+  shape follows a reported measurement, and a 200 may not mean it applied.
+  8.5.3 recorded the off case (filtering off: 2xx, nothing changed), which is
+  what the availability gate guards against; it is unverified with filtering on. The
   integration re-reads after each write but cannot confirm it against a live
   Plus network.
-- `update_schedule` sending all five fields is not live-verified upstream, and
-  its read-merge-write is not atomic.
+- `update_schedule`'s read-merge-write is not atomic: an edit made in the eero
+  app between the read and the write is overwritten. (The all-five-field PUT
+  itself is live-verified as of 8.5.3.)
 - When DNS-policy filtering is switched on in the app, the switches become
   available on the next fast poll, but their state comes from the profile
   envelope until the next daily poll or write.
