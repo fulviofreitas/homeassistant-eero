@@ -17,6 +17,21 @@ This file covers two forks:
   keep the IDs out of diagnostics downloads. Warnings you had ignored may
   appear once more after updating; ignore them again to hide them.
 
+## [2.4.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.4...v2.4.0) (2026-12-04)
+
+
+### Features
+
+* **diagnostics:** show the client filter behavior per network ([9bdd044](https://github.com/fulviofreitas/homeassistant-eero/commit/9bdd04461d040f18268b43a110f1cf0f7ddc3a0c)), closes [#55](https://github.com/fulviofreitas/homeassistant-eero/issues/55)
+
+
+### Bug Fixes
+
+* **api:** retry setup when a selected Eero network returns no data ([#35](https://github.com/fulviofreitas/homeassistant-eero/issues/35)) ([3349599](https://github.com/fulviofreitas/homeassistant-eero/commit/3349599677d89a1b165dced4f00a1b1061ee1bbd))
+* **diagnostics:** protect Eero exports and read Ethernet port status ([#41](https://github.com/fulviofreitas/homeassistant-eero/issues/41)) ([45c9104](https://github.com/fulviofreitas/homeassistant-eero/commit/45c91042900f743afbac71e7bd002df874b8ac5a))
+* **migration:** preserve selected legacy Eero clients on upgrade ([#36](https://github.com/fulviofreitas/homeassistant-eero/issues/36)) ([64e15e4](https://github.com/fulviofreitas/homeassistant-eero/commit/64e15e40a8f17137dbf4541e79f851d29a9956ba))
+* **sensor:** list reservation and port-forward IDs on their count sensors ([342b2f6](https://github.com/fulviofreitas/homeassistant-eero/commit/342b2f67e6f5b7381c1cde1ae9280c8f02c55768)), closes [#53](https://github.com/fulviofreitas/homeassistant-eero/issues/53)
+
 ## [2.3.4](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.3...v2.3.4) (2026-12-04)
 
 
