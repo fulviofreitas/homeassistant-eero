@@ -1,90 +1,253 @@
-name: CI
+# ============================================================================
+# 🧪 Continuous Integration Pipeline
+# ============================================================================
+# Chain: Commit Lint → Lint → [Type Check ‖ Security ‖ Validation ‖ Tests] → CI Success
+#
+# Same shape as the other eero repos (eero-api, eeroctl, eero-ui,
+# eero-prometheus-exporter). "✅ CI Success" is the single required status
+# check; it always reports, including on docs-only changes.
+# ============================================================================
+
+name: 🧪 CI Pipeline
 
 on:
   push:
     branches: [main]
-    # Docs-only changes cannot affect lint, tests or validation
-    paths-ignore:
-      - "*.md"
-      - ".github/**/*.md"
-      - ".github/ISSUE_TEMPLATE/**"
-      - "docs/**"
-      - "LICENSE"
   pull_request:
-    paths-ignore:
-      - "*.md"
-      - ".github/**/*.md"
-      - ".github/ISSUE_TEMPLATE/**"
-      - "docs/**"
-      - "LICENSE"
+    # Include ready_for_review so CI runs when a draft PR is promoted to
+    # ready (opened/synchronize/reopened are the default types — specifying
+    # any types here replaces the default, so they all need to be listed).
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: read-only by default; only the Semgrep job (SARIF upload
+# to code scanning) gets security-events: write.
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  # Lint and the plain test suite. tests/ha and mypy need Home Assistant
+  # >= 2026.3, which needs Python 3.14.
+  PYTHON_VERSION: "3.13"
+  HA_PYTHON_VERSION: "3.14"
 
 jobs:
-  ruff:
-    name: Ruff (lint)
+  # ============================================================================
+  # 0️⃣ Detect Changes (docs-only changes skip lint, tests and validation)
+  # ============================================================================
+  changes:
+    name: 🔎 Detect Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: pip install -r requirements_test.txt
-      - run: ruff check .
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
 
-  hassfest:
-    name: Hassfest validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📥 Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235  # master, 2026-10
+          fetch-depth: 0
+
+      - name: 🔎 Check for non-docs changes
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Paths that cannot affect lint, tests or validation; any other path runs the full pipeline
+          DOCS_ONLY: '^[^/]+\.md$|^\.github/.+\.md$|^\.github/ISSUE_TEMPLATE/|^(docs|wiki)/|^LICENSE$'
+        run: |
+          # Fall back to the full pipeline on manual runs, new branches or an unreachable base
+          code=true
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]] \
+            && changed=$(git diff --name-only "$BASE_SHA" HEAD) && [[ -n "$changed" ]] \
+            && ! grep -qvE "$DOCS_ONLY" <<< "$changed"; then
+            code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changes: $code"
+          printf '%s\n' "${changed:-}"
+
+  # ============================================================================
+  # 1️⃣ Commit Lint (Gate 1)
+  # ============================================================================
+  commitlint:
+    name: 📝 Commit Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 📝 Validate commits
+        uses: fulviofreitas/workflow-arsenal/.github/actions/commitlint@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
+        with:
+          from-sha: ${{ github.event.pull_request.base.sha }}
+          to-sha: ${{ github.event.pull_request.head.sha }}
+
+  # ============================================================================
+  # 2️⃣ Lint (Gate 2 - depends on Commit Lint)
+  # ============================================================================
+  lint:
+    name: 🧹 Lint (Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [commitlint, changes]
+    if: needs.changes.outputs.code == 'true'
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 📦 Install test requirements
+        run: pip install -r requirements_test.txt
+
+      - name: 🧹 Run Ruff
+        run: ruff check .
+
+  # ============================================================================
+  # 3️⃣ Type Check (Parallel - depends on Lint)
+  # ============================================================================
+  type-check:
+    name: 🔍 Type Check (mypy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.HA_PYTHON_VERSION }}
+
+      - name: 📦 Install Home Assistant test requirements
+        run: pip install -r requirements_test_ha.txt
+
+      - name: 🔍 Run mypy
+        run: mypy custom_components/eero
+
+  # ============================================================================
+  # 3️⃣ Security Scan (Parallel - depends on Lint)
+  # ============================================================================
+  security:
+    name: 🛡️ Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+    permissions:
+      contents: read
+      security-events: write # security-semgrep uploads SARIF
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 🛡️ Run security scan
+        uses: fulviofreitas/workflow-arsenal/.github/actions/security-semgrep@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
+        with:
+          config: "p/python p/security-audit"
+          target-path: "custom_components/"
+          fail-on-findings: "true"
+
+  # ============================================================================
+  # 3️⃣ Home Assistant Validation (Parallel - depends on Lint)
+  # ============================================================================
+  hassfest:
+    name: 🏠 Hassfest Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: lint
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 🏠 Run hassfest
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235  # master, 2026-10
 
   hacs:
-    name: HACS validation
+    name: 📦 HACS Validation
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: lint
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a  # 22.5.0
+
+      - name: 📦 Run HACS validation
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a  # 22.5.0
         with:
           category: integration
 
-  pytest:
-    name: Pytest (3.13)
+  # ============================================================================
+  # 3️⃣ Tests (Parallel - depends on Lint)
+  # ============================================================================
+  test:
+    name: 🧪 Test (Python 3.13)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: lint
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           # test_hub.py measures the 1.9.3 client by checking it out of
           # history, so this job needs more than the tip commit.
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
-      - run: pip install -r requirements_test.txt
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 📦 Install test requirements
+        run: pip install -r requirements_test.txt
+
       # tests/ha needs Home Assistant >= 2026.3, which needs Python 3.14;
       # pyproject.toml's addopts already ignores it for a bare `pytest -q`.
-      - run: pytest -q
+      - name: 🧪 Run tests
+        run: pytest -q
 
-  pytest-ha:
-    name: Pytest HA ${{ matrix.homeassistant }} (3.14)
+  test-ha:
+    name: 🧪 Test HA ${{ matrix.homeassistant }} (Python 3.14)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: lint
     strategy:
       fail-fast: false
       matrix:
@@ -95,28 +258,113 @@ jobs:
             phcc: "0.13.354"
           - homeassistant: "2026.10.0"
             phcc: "0.13.371"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      - run: pip install -r requirements_test_ha.txt
-      - run: pip install "pytest-homeassistant-custom-component==${{ matrix.phcc }}"
-      - run: python -c "import homeassistant.const as c; assert c.__version__ == '${{ matrix.homeassistant }}', c.__version__"
-      - run: pytest -q tests/ha
 
-  mypy:
-    name: mypy
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
-      - run: pip install -r requirements_test_ha.txt
-      - run: mypy custom_components/eero
+          python-version: ${{ env.HA_PYTHON_VERSION }}
+
+      - name: 📦 Install Home Assistant test requirements
+        env:
+          PHCC_VERSION: ${{ matrix.phcc }}
+        run: |
+          pip install -r requirements_test_ha.txt
+          pip install "pytest-homeassistant-custom-component==${PHCC_VERSION}"
+
+      - name: 🔍 Check the installed Home Assistant version
+        env:
+          HA_VERSION: ${{ matrix.homeassistant }}
+        run: python -c "import os, homeassistant.const as c; assert c.__version__ == os.environ['HA_VERSION'], c.__version__"
+
+      - name: 🧪 Run Home Assistant tests
+        run: pytest -q tests/ha
+
+  # ============================================================================
+  # 4️⃣ CI Success Gate (Final - depends on all parallel jobs)
+  # ============================================================================
+  ci-success:
+    name: ✅ CI Success
+    runs-on: ubuntu-latest
+    needs: [changes, commitlint, lint, type-check, security, hassfest, hacs, test, test-ha]
+    if: always()
+
+    steps:
+      - name: 🔍 Check all jobs passed
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CODE_CHANGED: ${{ needs.changes.outputs.code }}
+          COMMITLINT: ${{ needs.commitlint.result }}
+          LINT: ${{ needs.lint.result }}
+          TYPECHECK: ${{ needs.type-check.result }}
+          SECURITY: ${{ needs.security.result }}
+          HASSFEST: ${{ needs.hassfest.result }}
+          HACS: ${{ needs.hacs.result }}
+          TEST: ${{ needs.test.result }}
+          TEST_HA: ${{ needs.test-ha.result }}
+        run: |
+          # Docs-only change: only Commit Lint ran, everything else was skipped on purpose
+          if [[ "$CHANGES_RESULT" == "success" && "$CODE_CHANGED" == "false" ]]; then
+            echo "## 🧪 CI Pipeline Summary" >> $GITHUB_STEP_SUMMARY
+            echo "📄 Docs-only change: lint, test, security and validation jobs skipped. Commit Lint: ${COMMITLINT}" >> $GITHUB_STEP_SUMMARY
+            [[ "$COMMITLINT" == "success" ]] && exit 0 || exit 1
+          fi
+
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          ## 🧪 CI Pipeline Summary
+
+          | Stage | Job | Status |
+          |:------|:----|:-------|
+          | 1️⃣ | 📝 Commit Lint | ${COMMITLINT} |
+          | 2️⃣ | 🧹 Lint (Ruff) | ${LINT} |
+          | 3️⃣ | 🔍 Type Check (mypy) | ${TYPECHECK} |
+          | 3️⃣ | 🛡️ Security | ${SECURITY} |
+          | 3️⃣ | 🏠 Hassfest | ${HASSFEST} |
+          | 3️⃣ | 📦 HACS | ${HACS} |
+          | 3️⃣ | 🧪 Tests | ${TEST} |
+          | 3️⃣ | 🧪 Tests (Home Assistant) | ${TEST_HA} |
+
+          EOF
+
+          # All jobs are required to pass
+          if [[ "$COMMITLINT" == "success" && "$LINT" == "success" && "$TYPECHECK" == "success" \
+            && "$SECURITY" == "success" && "$HASSFEST" == "success" && "$HACS" == "success" \
+            && "$TEST" == "success" && "$TEST_HA" == "success" ]]; then
+            cat >> $GITHUB_STEP_SUMMARY << 'EOF'
+
+          > [!NOTE]
+          > ### ✅ All Required Checks Passed
+          > CI pipeline completed successfully. Ready for release!
+
+          ---
+
+          ```
+          1️⃣ 📝 Commit Lint
+                 ↓
+          2️⃣ 🧹 Lint (Ruff)
+                 ↓
+               ┌─┴─┬───────┬──────────┐
+          3️⃣   │   │       │          │
+          🔍 mypy 🛡️ Sec 🏠 HA checks 🧪 Tests
+               └─┬─┴───────┴──────────┘
+                 ↓
+          4️⃣ ✅ CI Success
+          ```
+
+          EOF
+            exit 0
+          else
+            cat >> $GITHUB_STEP_SUMMARY << 'EOF'
+
+          > [!CAUTION]
+          > ### ❌ Some Required Checks Failed
+          > Review the failed jobs above and fix any issues before merging.
+
+          EOF
+            exit 1
+          fi

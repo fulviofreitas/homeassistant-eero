@@ -20,18 +20,32 @@ jobs:
     name: Release Please
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # release-please writes the release PR, tags and the GitHub release.
-    permissions:
-      contents: write
-      pull-requests: write
+    # release-please writes the release PR, tags and the GitHub release with
+    # the release App's token, not GITHUB_TOKEN: a PR opened with
+    # GITHUB_TOKEN triggers no workflow, so CI (and the required
+    # "✅ CI Success" check) never ran on release PRs. GITHUB_TOKEN itself
+    # needs no scope here.
+    permissions: {}
     outputs:
       release-created: ${{ steps.release.outputs.release_created }}
       tag-name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - name: 🔑 Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          # Release PR, release commit, tag and GitHub release; issues for
+          # the "autorelease: pending/tagged" labels.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
         id: release
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
