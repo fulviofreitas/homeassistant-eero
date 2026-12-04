@@ -266,6 +266,34 @@ def test_reservation_and_forward_count_none_when_not_a_dict() -> None:
     assert with_data.forward_count == 1
 
 
+def test_reservation_and_forward_ids_are_bare_and_carry_no_ip_or_mac() -> None:
+    hub = build_hub()
+    network = make_network(
+        hub,
+        reservations={"count": 4, "data": [
+            {"url": "/2.2/networks/1234567/reservations/8800551",
+             "description": "Office printer", "ip": "192.0.2.77", "mac": "02:00:00:00:77:77"},
+            {"url": "/2.2/networks/1234567/reservations/8800552/"},
+            "junk",
+            {"description": "no url"},
+        ]},
+        forwards={"count": 1, "data": [
+            {"url": "/2.2/networks/1234567/forwards/9900661",
+             "description": "Home server", "ip": "192.0.2.77"},
+        ]},
+    )
+    assert network.reservation_ids == {"8800551": "Office printer", "8800552": ""}
+    assert network.forward_ids == {"9900661": "Home server"}
+    for value in (network.reservation_ids, network.forward_ids):
+        for private_value in ("1234567", "192.0.2.77", "02:00:00:00:77:77"):
+            assert private_value not in str(value)
+
+
+def test_reservation_and_forward_ids_empty_when_not_read() -> None:
+    hub = build_hub()
+    assert make_network(hub).reservation_ids == {}
+    assert make_network(hub, forwards="junk").forward_ids == {}
+
 def test_mlo_mode_raises_when_not_capable() -> None:
     hub = build_hub()
     network = make_network(hub, capabilities={})

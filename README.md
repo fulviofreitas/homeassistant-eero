@@ -273,8 +273,8 @@ An entity is only created when the network reports the feature it reads, so not 
 | Reboot | button | Reboots every eero on the network. | |
 | Run Speed Test | button | Starts a speed test; the result appears in Download Speed and Upload Speed about a minute later. | |
 | Run Internet Backup Test | button | Checks the internet backup connection. | eero Plus |
-| Reservations | sensor | Number of DHCP reservations. | Daily tier |
-| Port forwards | sensor | Number of port forwards. | Daily tier |
+| Reservations | sensor | Number of DHCP reservations. Attribute `reservations` lists each reservation's ID with its description. | Daily tier |
+| Port forwards | sensor | Number of port forwards. Attribute `forwards` lists each forward's ID with its description. | Daily tier |
 | Ad Blocking Status | sensor | Whether ad blocking is off, on for the network, or on per profile. | Plus |
 | Data Usage Day / Week / Month | sensor | Download plus upload bytes; download and upload as attributes. | Activity (day and month need Plus) |
 | Unprofiled data usage | sensor | Today's data usage of devices without a profile. | Activity |
@@ -408,7 +408,7 @@ Deletes a DHCP reservation.
 | Field | Required | Description |
 | --- | --- | --- |
 | `target_network` | Yes | Network name(s) or ID(s). |
-| `reservation` | Yes | The reservation's ID, as reported by the eero API. Obtain the ID from an authenticated read of the network's reservations in the eero API. |
+| `reservation` | Yes | The reservation's ID. Find it in the `reservations` attribute of the network's **Reservations** sensor (Developer tools → States), which lists each ID with its description, for example `1234567: Office printer`. |
 | `delete_forwards` | No | Also delete port forwards that point at this reservation's IP. |
 
 ```yaml
@@ -451,7 +451,7 @@ Deletes a port forward.
 | Field | Required | Description |
 | --- | --- | --- |
 | `target_network` | Yes | Network name(s) or ID(s). |
-| `forward` | Yes | The forward's ID, as reported by the eero API. Obtain the ID from an authenticated read of the network's port forwards in the eero API. |
+| `forward` | Yes | The forward's ID. Find it in the `forwards` attribute of the network's **Port forwards** sensor (Developer tools → States), which lists each ID with its description, for example `7654321: Home server`. |
 
 ```yaml
 action: eero.delete_port_forward
