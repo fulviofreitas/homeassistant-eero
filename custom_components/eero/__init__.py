@@ -68,7 +68,7 @@ from .const import (
     MODEL_NETWORK,
     MODEL_PROFILE,
 )
-from .coordinator import EeroConfigEntry, EeroRuntime
+from .coordinator import EeroConfigEntry, EeroRuntime, async_remove_legacy_issues
 from .device_removal import can_remove_device
 from .entity import EeroEntity, EeroEntityDescription
 from .services import async_setup_services
@@ -97,7 +97,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions once, for every entry."""
+    """Register actions and remove old Repairs records that expose network IDs."""
+    async_remove_legacy_issues(hass)
     async_setup_services(hass)
     return True
 

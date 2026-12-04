@@ -408,7 +408,7 @@ Deletes a DHCP reservation.
 | Field | Required | Description |
 | --- | --- | --- |
 | `target_network` | Yes | Network name(s) or ID(s). |
-| `reservation` | Yes | The reservation's ID, as reported by the eero API. The IDs are listed under the network's `reservations` in the integration's diagnostics download. |
+| `reservation` | Yes | The reservation's ID, as reported by the eero API. Obtain the ID from an authenticated read of the network's reservations in the eero API. |
 | `delete_forwards` | No | Also delete port forwards that point at this reservation's IP. |
 
 ```yaml
@@ -451,7 +451,7 @@ Deletes a port forward.
 | Field | Required | Description |
 | --- | --- | --- |
 | `target_network` | Yes | Network name(s) or ID(s). |
-| `forward` | Yes | The forward's ID, as reported by the eero API. The IDs are listed under the network's `forwards` in the integration's diagnostics download. |
+| `forward` | Yes | The forward's ID, as reported by the eero API. Obtain the ID from an authenticated read of the network's port forwards in the eero API. |
 
 ```yaml
 action: eero.delete_port_forward
@@ -621,7 +621,7 @@ logger:
 
 ### Download diagnostics
 
-On the integration page, open the menu and select **Download diagnostics**. The file contains the configuration and the latest API data, with tokens, passwords, keys, email addresses and phone numbers redacted. Attach it to bug reports.
+On the integration page, open the menu and select **Download diagnostics**. The Eero section contains polling settings and health, numbered network summaries, resource counts, and WAN readings with their age in seconds. Network numbers correspond to the configured order. The Eero summary omits credentials, network names and IDs, addresses, and raw API responses. Home Assistant includes its own system metadata and Repairs records and names the file with a local config-entry ID. Review the complete download before sharing it.
 
 ### Save API responses
 

@@ -357,7 +357,7 @@ class EeroHub:
             if (found := _UNAVAILABLE.get()) is not None:
                 found.append(UnavailableFeature(network_id, "network", False))
             return {}
-        if not isinstance(network, dict):
+        if not isinstance(network, dict) or not network:
             raise EeroException(f"Network {network_id} returned no data")
         payload: dict[str, Any] = {"network": network}
         if config.get_devices:

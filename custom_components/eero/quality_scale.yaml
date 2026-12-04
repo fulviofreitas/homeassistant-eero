@@ -169,8 +169,8 @@ rules:
   diagnostics:
     status: done
     comment: >-
-      Config entry diagnostics with the API payload, redacting tokens,
-      secrets and contact details.
+      Config entry diagnostics summarize polling health, anonymous networks
+      and relative WAN reading ages. Repairs use anonymous network numbers.
   discovery:
     status: exempt
     comment: >-
