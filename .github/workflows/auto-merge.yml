@@ -239,9 +239,7 @@ jobs:
       pull-requests: write
 
     steps:
-      # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
-      # False positive: the ref below is the BASE branch, never PR code.
-      - name: 📥 Checkout repository # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
+      - name: 📥 Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Belt-and-suspenders: pull_request_target already defaults to the
