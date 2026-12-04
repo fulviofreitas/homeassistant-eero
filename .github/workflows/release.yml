@@ -1,8 +1,9 @@
 name: Release
 
 # For tags pushed by hand. Releases cut by release-please build their zip in
-# release-please.yml: a release created with GITHUB_TOKEN triggers no
-# other workflow.
+# release-please.yml. release-please tags with the release App's token, and
+# that tag push does trigger this workflow, so the job skips tags the App
+# pushed instead of uploading eero.zip a second time.
 on:
   push:
     tags:
@@ -18,6 +19,7 @@ concurrency:
 jobs:
   release:
     name: Build and attach eero.zip
+    if: github.actor != 'ff-renovate[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
