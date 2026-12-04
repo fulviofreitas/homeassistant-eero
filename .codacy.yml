@@ -44,23 +44,20 @@ engines:
   # Opengrep's Python rules flag `return` inside module-level lambdas (the
   # parametrize tables) and `assert` in pytest modules that do not import
   # pytest by name.
+  # Its pull-request-target-code-checkout rule matches any checkout whose ref
+  # mentions github.event.pull_request; auto-merge.yml checks out
+  # github.event.pull_request.base.ref (the base branch, never PR code), and
+  # Codacy ignores nosemgrep comments. zizmor and the Semgrep job in ci.yml
+  # still cover that file.
   opengrep:
     exclude_paths:
       - "tests/**"
+      - ".github/workflows/auto-merge.yml"
 
   # Test modules scale with the integration surface they cover.
   lizard:
     exclude_paths:
       - "tests/**"
-
-  # Semgrep's pull-request-target-code-checkout rule matches any checkout
-  # whose ref mentions github.event.pull_request. auto-merge.yml checks out
-  # github.event.pull_request.base.ref (the base branch, never PR code), and
-  # Codacy's Semgrep ignores nosemgrep comments. The file stays covered by
-  # zizmor and the Semgrep job in ci.yml.
-  semgrep:
-    exclude_paths:
-      - ".github/workflows/auto-merge.yml"
 
   # The only JavaScript file is an ESM commitlint config for Node 22; there is
   # no JS toolchain or ESLint config in this repository, and Codacy's default
