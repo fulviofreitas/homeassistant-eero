@@ -8,7 +8,14 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import TIER_BURST, TIER_FAST
+from .const import (
+    CONF_WIRED_CLIENTS_FILTER,
+    CONF_WIRELESS_CLIENTS_FILTER,
+    DEFAULT_WIRED_CLIENTS_FILTER,
+    DEFAULT_WIRELESS_CLIENTS_FILTER,
+    TIER_BURST,
+    TIER_FAST,
+)
 from .coordinator import EeroConfigEntry, EeroRuntime
 
 
@@ -21,6 +28,7 @@ def _network_summaries(runtime: EeroRuntime) -> dict[str, Any]:
         config = runtime.update_config.get(network_id)
         network = reported.get(network_id)
         reading = (runtime.burst.data or {}).get(network_id)
+        resources = runtime.resources.get(network_id) or {}
         nodes = network.eeros if network is not None else []
         ports = [port for node in nodes for port in node.ports]
         summaries[f"network_{slot}"] = {
@@ -32,6 +40,12 @@ def _network_summaries(runtime: EeroRuntime) -> dict[str, Any]:
                 "activity_metrics": sum(map(len, config.activity.values())) if config else 0,
                 "backup_access_points": bool(config and config.get_backup_access_points),
                 "port_status": bool(config and config.get_connections),
+                "wired_clients_filter": resources.get(
+                    CONF_WIRED_CLIENTS_FILTER, DEFAULT_WIRED_CLIENTS_FILTER
+                ),
+                "wireless_clients_filter": resources.get(
+                    CONF_WIRELESS_CLIENTS_FILTER, DEFAULT_WIRELESS_CLIENTS_FILTER
+                ),
             },
             "nodes": len(nodes) if network else None,
             "clients": len(network.clients) if network else None,

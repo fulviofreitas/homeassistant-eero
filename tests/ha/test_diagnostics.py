@@ -40,11 +40,14 @@ async def test_diagnostics_download_excludes_provider_identifiers(
                 {"url": f"{NETWORK_URL}/forwards/9900661", "description": "synthetic-forward",
                  "ip": "192.0.2.77"},
             ],
+            # Exclude mode reads clients, which adds the daily block-list read.
+            "blacklist.get_blacklist": [],
         }
     )
     data = entry_data(user_token="synthetic-token", login="synthetic@example.invalid")
     data["networks"] = [NETWORK_ID, MISSING_NETWORK]
     data["resources"][MISSING_NETWORK] = data["resources"][NETWORK_ID].copy()
+    data["resources"][NETWORK_ID]["wired_clients_filter"] = "exclude"
     entry = MockConfigEntry(
         domain=DOMAIN, version=3, minor_version=0, data=data,
         options={"future_option": "synthetic-private-option"},
@@ -98,3 +101,7 @@ async def test_diagnostics_download_excludes_provider_identifiers(
     assert networks["network_1"]["reservations"] == 1
     assert networks["network_1"]["port_forwards"] == 1
     assert networks["network_2"]["reported"] is False
+    assert networks["network_1"]["requested"]["wired_clients_filter"] == "exclude"
+    assert networks["network_1"]["requested"]["wireless_clients_filter"] == "include"
+    assert networks["network_2"]["requested"]["wired_clients_filter"] == "include"
+    assert networks["network_2"]["requested"]["wireless_clients_filter"] == "include"
