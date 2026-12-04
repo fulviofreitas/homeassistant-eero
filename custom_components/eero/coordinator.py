@@ -386,6 +386,12 @@ class EeroRuntime:
     ) = None
     _issues: dict[str, set[str]] = field(default_factory=dict)
 
+    @property
+    def network_slots(self) -> dict[str, int]:
+        """Number the configured networks without exposing provider IDs."""
+        network_ids = dict.fromkeys([*self.networks, *self.update_config])
+        return {network_id: slot for slot, network_id in enumerate(network_ids, 1)}
+
     def setup_coordinators(self, scan_interval: timedelta) -> None:
         """Create one coordinator per tier."""
         hub = self.hub
@@ -517,8 +523,9 @@ class EeroRuntime:
     ) -> None:
         """Raise a repair issue per feature the account cannot read; clear the rest."""
         current: set[str] = set()
+        slots = self.network_slots
         for item in unavailable:
-            issue_id = f"{self.entry.entry_id}_{item.network_id}_{item.feature}"
+            issue_id = f"unavailable_{self.entry.entry_id}_{slots[item.network_id]}_{item.feature}"
             current.add(issue_id)
             ir.async_create_issue(
                 self.hass,

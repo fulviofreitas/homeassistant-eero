@@ -26,7 +26,7 @@ from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
 
 BURST = "burst_reporters.create_burst_reporter"
 NEXT_BURST = "2026-10-20T00:01:00Z"
-ISSUE_ID_SUFFIX = f"_{NETWORK_ID}_wan_throughput"
+ISSUE_ID_SUFFIX = "_1_wan_throughput"
 
 
 def devices(*entries: dict) -> list[dict]:
@@ -248,7 +248,7 @@ async def test_a_refusal_raises_an_issue_and_stops_asking(
     assert bursts(sdk) == 1
     for entity_id in (download, upload):
         assert hass.states.get(entity_id).state == "unavailable"
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}{ISSUE_ID_SUFFIX}")
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unavailable_{entry.entry_id}{ISSUE_ID_SUFFIX}")
     assert issue is not None
     assert issue.translation_key == translation_key
     assert issue.translation_placeholders["network"] == "TestNetwork"
@@ -256,11 +256,11 @@ async def test_a_refusal_raises_an_issue_and_stops_asking(
     sdk.set_route(BURST, {"next_burst": NEXT_BURST})
     await tick(hass, freezer, 5 * 60)
     assert bursts(sdk) == 1
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}{ISSUE_ID_SUFFIX}")
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unavailable_{entry.entry_id}{ISSUE_ID_SUFFIX}")
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}{ISSUE_ID_SUFFIX}") is None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unavailable_{entry.entry_id}{ISSUE_ID_SUFFIX}") is None
 
 
 async def test_a_bridged_network_gets_no_wan_sensors(hass, sdk_factory) -> None:
@@ -290,13 +290,14 @@ async def test_diagnostics_carry_the_burst_readings(hass, sdk_factory, freezer) 
 
     _sdk, entry = await setup_entry(hass, sdk_factory, freezer)
 
+    now = entry.runtime_data.burst.data[NETWORK_ID].taken_at
+    freezer.move_to(now + timedelta(seconds=7))
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
-
-    burst = diagnostics["tiers"]["burst"]
-    assert burst["refused"] == []
-    assert burst["readings"][NETWORK_ID]["down_mbps"] == 12.125
-    assert burst["readings"][NETWORK_ID]["devices"] == 2
-    assert burst["readings"][NETWORK_ID]["next_burst"] == NEXT_BURST
+    wan = diagnostics["networks"]["network_1"]["wan"]
+    assert wan["refused"] is False
+    assert wan["reading"] == {
+        "age_seconds": 7, "down_mbps": 12.125, "up_mbps": 1.75, "devices": 2,
+    }
 
 
 async def test_per_client_rate_sensors_follow_the_device_list_on_the_next_fast_poll(
