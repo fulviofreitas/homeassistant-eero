@@ -28,6 +28,7 @@ This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home
 - [Troubleshooting](#troubleshooting)
 - [Removing the integration](#removing-the-integration)
 - [Credit](#credit)
+- [Repository Metrics](#-repository-metrics)
 
 ## Supported devices
 
@@ -643,3 +644,11 @@ If you turned on saved responses, also delete `config/.storage/eero_responses/`.
 - [schmittx/home-assistant-eero](https://github.com/schmittx/home-assistant-eero) - the original integration
 - [@343max's eero-client project](https://github.com/343max/eero-client) - Basic API auth and refresh methods
 - [@jrlucier's eero_tracker project](https://github.com/jrlucier/eero_tracker) - Initial Home Assistant idea
+
+<div align="center">
+
+## 📊 Repository Metrics
+
+![Repository Metrics](./metrics.repository.svg)
+
+</div>
