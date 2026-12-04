@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -79,6 +80,21 @@ DAILY_INTERVAL = timedelta(days=1)
 SLOW_TIER_RETRY = timedelta(minutes=5)
 
 type EeroConfigEntry = ConfigEntry[EeroRuntime]
+
+
+@callback
+def async_remove_legacy_issues(hass: HomeAssistant) -> None:
+    """Remove obsolete Eero Repairs IDs before Core can export them."""
+    # Core adds even inactive Repairs records to diagnostic downloads. Eero's
+    # old issue IDs started with a local config-entry ID followed by the raw
+    # network ID. Match older UUID-style IDs too, including removed entries.
+    entry_ids = {entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)}
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        prefix, _, rest = issue_id.partition("_")
+        if domain == DOMAIN and "_" in rest and (
+            prefix in entry_ids or re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{32}", prefix, re.I)
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 class EeroTierCoordinator(DataUpdateCoordinator[dict[str, Any]]):

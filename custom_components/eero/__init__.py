@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from datetime import timedelta
 from typing import Any
 
@@ -20,7 +19,6 @@ from homeassistant.helpers import (
 from homeassistant.helpers import (
     entity_registry as er,
 )
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -69,7 +67,7 @@ from .const import (
     MODEL_NETWORK,
     MODEL_PROFILE,
 )
-from .coordinator import EeroConfigEntry, EeroRuntime
+from .coordinator import EeroConfigEntry, EeroRuntime, async_remove_legacy_issues
 from .device_removal import can_remove_device
 from .entity import EeroEntity, EeroEntityDescription
 from .services import async_setup_services
@@ -99,16 +97,7 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register actions and remove old Repairs records that expose network IDs."""
-    # Core adds even inactive Repairs records to diagnostic downloads. Eero's
-    # old issue IDs started with a local config-entry ID followed by the raw
-    # network ID. Match older UUID-style IDs too, including removed entries.
-    entry_ids = {entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)}
-    for domain, issue_id in list(ir.async_get(hass).issues):
-        prefix, _, rest = issue_id.partition("_")
-        if domain == DOMAIN and "_" in rest and (
-            prefix in entry_ids or re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{32}", prefix, re.I)
-        ):
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
+    async_remove_legacy_issues(hass)
     async_setup_services(hass)
     return True
 
