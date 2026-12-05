@@ -1,11 +1,11 @@
 ---
 title: Client device entities
-description: Every entity the integration creates for a selected wired or wireless client device, the differences between the two kinds, the Blocked, Paused, and Allow Internet Backup switches, the profile select, and the activity sensor gates.
+description: Every entity the integration creates for a selected wired or wireless client device, the differences between the two kinds, the Blocked, Paused, and Allow Internet Backup switches, the profile and device type selects, the nickname text entity, and the activity sensor gates.
 ---
 
 Each selected client device gets a device. The client's name is its nickname, or else its hostname, or else its MAC address. With the connection type suffix option on, the device name ends in `(Wired)` or `(Wireless)`, and with the network name prefix option on, the network name comes first. For the wireless client `Living Room TV` on the network `Home`, the device name is `Home Living Room TV (Wireless)`, and the device tracker is `device_tracker.home_living_room_tv_wireless`. For the wired client `Game Console`, the device tracker is `device_tracker.home_game_console_wired`.
 
-A wired client has 22 entities at most, and a wireless client has 23. The wireless client adds Signal Strength. Activity sensors count toward both totals, but only when you select their metrics for clients. Which clients get entities depends on the client filter, which is set per network for wired and wireless clients separately. See [Entities overview](/reference/entities/overview/) for the gates and the tag legend.
+A wired client has 24 entities at most, and a wireless client has 25. The wireless client adds Signal Strength. Activity sensors count toward both totals, but only when you select their metrics for clients. Which clients get entities depends on the client filter, which is set per network for wired and wireless clients separately. See [Entities overview](/reference/entities/overview/) for the gates and the tag legend.
 
 ## Wired and wireless differences
 
@@ -16,7 +16,7 @@ A wired client has 22 entities at most, and a wireless client has 23. The wirele
 | Device tracker attributes `band`, `channel`, `channel_width_rx` | Not created | Created when the eero reports them |
 | Connected binary sensor attributes | None | `bandwidth_receive`, `bandwidth_transmit`, `channel`, `operating_band` while on |
 | Signal Strength sensor | Not created | Created |
-| Entity count at most | 22 | 23 |
+| Entity count at most | 24 | 25 |
 
 ## Device tracker
 
@@ -80,6 +80,13 @@ Turning on **Blocked** removes the device from the network entirely. The device 
 | Entity | Entity ID | Options | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
 | Profile | `select.home_game_console_wired_profile` | Every profile name on the network | fast | <span class="api-tag api-tag--write">write</span>; created only when at least one profile of the network is selected in the integration | Selecting a profile moves the device to it. There's no "no profile" option, because eero refuses taking a device out of every profile. The state is unknown while the device is in no profile. The integration refuses the change with an error when a profile's device list is unknown. |
+| Device type | `select.home_game_console_wired_device_type` | Every device type that [`eero.set_device_type`](/reference/actions/#eeroset_device_type) accepts, plus the device's current type when it is not one of them | fast | <span class="api-tag api-tag--write">write</span> | The type the eero app shows for the device, which sets its category and icon. Configuration entity. |
+
+## Text
+
+| Entity | Entity ID | Attributes | Tier | Tags and gates | Details |
+| --- | --- | --- | --- | --- | --- |
+| Nickname | `text.home_game_console_wired_nickname` | none | fast | <span class="api-tag api-tag--write">write</span> | The name the eero app shows for the device. Text mode, minimum length 1. Configuration entity. The Home Assistant device keeps its old name until the integration is reloaded; entity IDs don't change. See [`eero.set_device_nickname`](/reference/actions/#eeroset_device_nickname). |
 
 ## Removing a client device
 

@@ -32,7 +32,7 @@ The file records 97 percent line coverage for the integration's tests, measured 
 | config-flow | done | The config flow and options flow have descriptions for their fields. |
 | config-flow-test-coverage | done | The tests cover the setup, reauthentication, reconfigure, and options flows. |
 | dependency-transparency | done | The `eero-api` package comes from PyPI, and its source is on GitHub. |
-| docs-actions | done | The [Actions](/reference/actions/) reference covers all six actions. |
+| docs-actions | done | The [Actions](/reference/actions/) reference covers all eight actions. |
 | docs-conditions | exempt | The integration provides no conditions. |
 | docs-high-level-description | done | See the [Introduction](/getting-started/introduction/). |
 | docs-installation-instructions | done | See [Installation](/installation/). |

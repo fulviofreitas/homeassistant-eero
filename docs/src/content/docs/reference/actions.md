@@ -1,21 +1,21 @@
 ---
 title: Actions
-description: Reference for the six eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, and set custom DNS, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
+description: Reference for the eight eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, set custom DNS, and set a device's nickname and type, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
 ---
 
-The integration adds six actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
+The integration adds eight actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
 
-The field descriptions below come from the integration's `services.yaml` and `strings.json`. The UI shows plain text inputs for these fields, because the integration defines no selectors.
+The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.set_device_nickname` and `eero.set_device_type` use device, entity, text, and select selectors.
 
 ## Common behavior
 
-These rules apply to all six actions.
+These rules apply to all eight actions, except where the sections for `eero.set_device_nickname` and `eero.set_device_type` say otherwise: those two act on one device, fail when no device matches, and refresh the fast tier.
 
 - **Targets.** `target_network` takes one network name or ID, or a list of them. A network matches when its numeric ID or its exact name, which is case-sensitive, equals the value. The nickname and the city shown in the setup flow do not match.
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps` refreshes the fast tier. The other five actions refresh the daily tier. The refresh runs even when nothing was sent. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, and `eero.set_device_type` refresh the fast tier. The other five actions refresh the daily tier. The refresh runs even when nothing was sent, except for the two device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -280,6 +280,60 @@ data:
 
 **Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
 
+## `eero.set_device_nickname`
+
+<span class="api-tag api-tag--write">write</span>
+
+Sets the name the eero app shows for one device on the network. The integration handles the call in this order:
+
+1. It finds the device. Name it with any of `mac`, `ip`, `device_id`, or `entity_id`; at least one is required. When several are given, the device must match all of them. Every device the network reports is searched, including devices that have no entities in Home Assistant, so a device that has just joined can be named right away.
+2. It fails without writing when no device matches, or when more than one does. eero keeps the last IP address of an offline device, so an IP address alone can match two devices.
+3. It sends nothing when the device already has the name. Leading and trailing spaces are removed from `nickname` first.
+4. It writes the name and refreshes the fast tier.
+
+`device_id` can be the eero client's own device, or any Home Assistant device that lists the client's MAC address, such as an ESPHome node. A client that already has a device in Home Assistant keeps its old device name there until the integration is reloaded. Its entity IDs don't change.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nickname` | String, at least one character | Yes | None | Text | The new name. |
+| `mac` | String | No | Not used | Text | The device's MAC address, in any notation. |
+| `ip` | String | No | Not used | Text | The device's current IP address. |
+| `device_id` | String | No | Not used | Device | A Home Assistant device: an eero client, or any device that lists the client's MAC address. |
+| `entity_id` | String | No | Not used | Entity | An entity of the device, instead of the device itself. |
+| `target_network` | List of strings | No | All networks | Text | Name or ID of each network to look for the device on. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_device_nickname
+data:
+  mac: "00:00:5e:00:53:10"
+  nickname: Office printer
+```
+
+**Errors:**
+
+- `No device on the eero network matches <device>.` when no device matches.
+- `<count> devices on the eero networks match <device>; also give a MAC address or a target network.` when more than one device matches.
+- `<entity_id> does not belong to a device.` when `entity_id` has no device.
+- `auth_failed` and `api_error`, as for `eero.set_blocked_apps`.
+
+## `eero.set_device_type`
+
+<span class="api-tag api-tag--write">write</span>
+
+Sets the type the eero app shows for one device, which sets its category and icon. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors. Nothing is sent when the device already has the type. The action refreshes the fast tier.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `device_type` | String | Yes | None | Select | The new type. Valid values: `air_conditioner`, `air_purifier`, `alarm_system`, `audio`, `bed`, `cable_box`, `car`, `coffee_maker`, `desktop_computer`, `digital_assistant`, `door_bell`, `door_lock`, `e_reader`, `exercise_bike`, `fan`, `game_console`, `garage_door`, `generic`, `hard_drive`, `hub`, `laptop_computer`, `light`, `media_streamer`, `network_equipment`, `oven`, `pet_device`, `phone`, `plug`, `printer`, `refrigerator`, `remote`, `scale`, `security_camera`, `smoke_detector`, `sprinkler`, `tablet`, `television`, `thermostat`, `toaster`, `vacuum`, `washer_dryer`, `watch`. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | | No | | | As for `eero.set_device_nickname`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_device_type
+data:
+  ip: 192.0.2.10
+  device_type: printer
+```
+
 ## Summary
 
 | Action | Required fields | Optional fields (default) | Refresh | Skips when identical | Restarts mesh |
@@ -290,5 +344,7 @@ data:
 | `eero.create_port_forward` | `target_network`, `ip`, `client_port`, `gateway_port`, `protocol` | `description`, `enabled` (`true`) | Daily | Yes, when the IP, ports, and protocol match | No |
 | `eero.delete_port_forward` | `target_network`, `forward` | None | Daily | No | No |
 | `eero.set_custom_dns` | `target_network` | `ipv4`, `ipv6`, `automatic` (`false`) | Daily | Yes, per address family, or when already automatic | Yes, a few minutes after the write |
+| `eero.set_device_nickname` | `nickname`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the name matches | No |
+| `eero.set_device_type` | `device_type`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the type matches | No |
 
 The integration does not confirm whether reservation or port forward writes restart the mesh, so those actions carry only the write tag.
