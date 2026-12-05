@@ -1,9 +1,9 @@
 ---
 title: Reservations and port forwards
-description: Create and delete DHCP reservations and port forwards with eero actions, find their IDs in the Reservations and Port forwards sensor attributes, and understand the skip-when-identical rule, the delete_forwards option, and when the data refreshes.
+description: Create, change, and delete DHCP reservations and port forwards with eero actions, find their IDs in the Reservations and Port forwards sensor attributes, and understand the skip-when-identical rule, the delete_forwards option, and when the data refreshes.
 ---
 
-**Goal:** give a device a fixed address with a DHCP reservation, open a port to it with a port forward, and remove either one.
+**Goal:** give a device a fixed address with a DHCP reservation, open a port to it with a port forward, and change or remove either one.
 
 **Prerequisites:** the network is set up in the integration. The actions act on the networks you set up. Reservations and port forwards are read from the daily tier, so they can take up to a day to show a change made in the eero app. Changes you make from Home Assistant refresh them right away.
 
@@ -11,13 +11,15 @@ The examples use placeholder values: the IP address `192.0.2.50`, the MAC addres
 
 ## Find the IDs
 
-Each reservation and port forward has an ID. You need the ID to delete one.
+Each reservation and port forward has an ID. You need the ID to change or delete one.
 
 1. Go to **Developer tools** > **States**.
 2. In the filter, enter `sensor.home_reservations`, and open it.
 3. Read the `reservations` attribute. It maps each ID to its description, for example `"1234567": Office printer`.
 
 For port forwards, do the same with `sensor.home_port_forwards`. Its `forwards` attribute maps each ID to its description, for example `"7654321": Home server`.
+
+To see every field before you change one, read the `reservation_list` and `forward_list` attributes of the same sensors. They list each entry in full, with its ID.
 
 The count sensors show how many reservations and forwards exist. They are diagnostic sensors that read the daily tier.
 
@@ -39,6 +41,18 @@ data:
 ```
 
 The `description` field is optional. The `public_static_ip` field is also optional, and when you leave it out, the integration does not send it.
+
+## Change a reservation
+
+The `eero.update_reservation` action changes a reservation by its ID. Give only the fields you want to change; the others keep their value. The integration reads the reservation from eero first, sends nothing when it already has your values, and reads it back after the write. If eero still reports the old values, the action fails.
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.update_reservation
+data:
+  target_network: Home
+  reservation: "1234567"
+  ip: "192.0.2.51"
+```
 
 ## Delete a reservation
 
@@ -68,6 +82,18 @@ data:
   protocol: tcp
   description: Home server
   enabled: true
+```
+
+## Change a port forward
+
+The `eero.update_port_forward` action changes a port forward by its ID, in the same way. For example, to turn a forward off without deleting it:
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.update_port_forward
+data:
+  target_network: Home
+  forward: "7654321"
+  enabled: false
 ```
 
 ## Delete a port forward

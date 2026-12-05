@@ -53,12 +53,15 @@ class RecordingSession:
     def __init__(self) -> None:
         self.requests: list[tuple[str, str, dict[str, Any]]] = []
         self.data: Any = {}
+        # Answers for the next requests, in order; then self.data.
+        self.answers: list[Any] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> _Response:
         assert url.startswith(HOST), url
         body = {k: kwargs[k] for k in ("json", "data", "params") if kwargs.get(k) is not None}
         self.requests.append((method, url[len(HOST) :], body))
-        return _Response({"meta": {"code": 200}, "data": self.data})
+        data = self.answers.pop(0) if self.answers else self.data
+        return _Response({"meta": {"code": 200}, "data": data})
 
 
 @pytest.fixture(name="wire")
@@ -270,6 +273,52 @@ async def test_block_list_read(wire) -> None:
 
     assert await models["client"].async_read_blocked() is True
     assert session.requests == [("GET", f"{NETWORK_URL}/blacklist", {})]
+
+
+RESERVATION = {
+    "url": f"{NETWORK_URL}/reservations/R1",
+    "ip": "192.0.2.10",
+    "mac": "00:00:5e:00:53:01",
+    "description": "Printer",
+    "public_static_ip": False,
+}
+FORWARD = {
+    "url": f"{NETWORK_URL}/forwards/F1",
+    "ip": "192.0.2.10",
+    "client_port": 8080,
+    "gateway_port": 8080,
+    "protocol": "tcp",
+    "description": "Server",
+    "enabled": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("method", "entry", "change", "path"),
+    [
+        ("async_update_reservation", RESERVATION, {"ip": "192.0.2.11"}, "reservations"),
+        ("async_update_port_forward", FORWARD, {"enabled": False}, "forwards"),
+    ],
+    ids=["reservation", "forward"],
+)
+async def test_update_reads_writes_the_whole_entry_and_reads_back(
+    wire, method, entry, change, path
+) -> None:
+    """A read of the list, one PUT of the whole entry to its own URL, then a read-back."""
+    session, _hub, models = wire
+    changed = {**entry, **change}
+    # What eero answers: the list before, the PUT, then the list with the change.
+    session.answers = [[entry], changed, [changed]]
+    entry_id = entry["url"].rsplit("/", 1)[-1]
+
+    await getattr(models["network"], method)(entry_id, change)
+
+    body = {key: value for key, value in changed.items() if key != "url"}
+    assert session.requests == [
+        ("GET", f"{NETWORK_URL}/{path}", {}),
+        ("PUT", entry["url"], {"json": body}),
+        ("GET", f"{NETWORK_URL}/{path}", {}),
+    ]
 
 
 async def test_custom_dns_sends_both_families_in_one_write(wire) -> None:

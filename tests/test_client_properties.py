@@ -469,3 +469,21 @@ async def test_a_client_without_a_mac_is_never_on_the_block_list() -> None:
     sdk = FakeSDK({"blacklist.get_blacklist": [{"url": "/2.2/networks/1/blacklist/x"}]})
     hub = build_hub(sdk=sdk)
     assert await make_client(hub, mac=None).async_read_blocked() is False
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        ("mac", "AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "aabb.ccdd.eeff", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "not a mac", "not a mac"),
+        ("protocol", " TCP ", "tcp"),
+        ("ip", " 192.0.2.10 ", "192.0.2.10"),
+        ("ip", "2001:DB8:0:0:0:0:0:1", "2001:db8::1"),
+        ("ip", "printer.local", "printer.local"),
+        ("description", "Office Printer", "Office Printer"),
+        ("client_port", 8080, 8080),
+    ],
+)
+def test_canonical_field(key, value, expected) -> None:
+    assert eero_api.network.canonical_field(key, value) == expected

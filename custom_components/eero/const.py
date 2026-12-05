@@ -129,6 +129,8 @@ SERVICE_SET_CUSTOM_DNS = "set_custom_dns"
 SERVICE_SET_DEVICE_NICKNAME = "set_device_nickname"
 SERVICE_SET_DEVICE_PROFILE = "set_device_profile"
 SERVICE_SET_DEVICE_TYPE = "set_device_type"
+SERVICE_UPDATE_PORT_FORWARD = "update_port_forward"
+SERVICE_UPDATE_RESERVATION = "update_reservation"
 
 CONF_MISCELLANEOUS = "miscellaneous"
 CONF_PREFIX_NETWORK_NAME = "prefix_network_name"
