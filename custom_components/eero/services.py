@@ -17,6 +17,10 @@ if TYPE_CHECKING:
     import probatio as vol
 else:
     import voluptuous as vol
+# Codacy runs pyright (through Prospector) without Home Assistant installed and
+# reports these imports as unresolved; mypy in CI checks them against a real
+# Home Assistant (see .codacy.yml).
+# pyright: reportMissingImports=false
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
