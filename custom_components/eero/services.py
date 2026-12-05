@@ -34,40 +34,50 @@ from homeassistant.helpers import (
 
 from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
-from .api.profile import EeroProfile
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork, EntryNotFound, canonical_field, canonical_mac
+from .api.profile import EeroProfile, pause_id
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED,
     ATTR_BLOCKED_APPS,
     ATTR_CLIENT_PORT,
+    ATTR_DAYS,
     ATTR_DELETE_FORWARDS,
     ATTR_DESCRIPTION,
     ATTR_DEVICE_TYPE,
     ATTR_ENABLED,
+    ATTR_END,
     ATTR_FORWARD,
     ATTR_GATEWAY_PORT,
     ATTR_IP,
     ATTR_IPV4,
     ATTR_IPV6,
     ATTR_MAC,
+    ATTR_NAME,
     ATTR_NICKNAME,
     ATTR_PAUSED,
     ATTR_PROFILE,
     ATTR_PROTOCOL,
     ATTR_PUBLIC_STATIC_IP,
     ATTR_RESERVATION,
+    ATTR_SCHEDULE,
+    ATTR_START,
     ATTR_TARGET_NETWORK,
     ATTR_TARGET_PROFILE,
     CONF_PROFILES,
     DOMAIN,
     SERVICE_BLOCK_DEVICE,
     SERVICE_CREATE_PORT_FORWARD,
+    SERVICE_CREATE_PROFILE,
     SERVICE_CREATE_RESERVATION,
+    SERVICE_CREATE_SCHEDULE,
     SERVICE_DELETE_PORT_FORWARD,
+    SERVICE_DELETE_PROFILE,
     SERVICE_DELETE_RESERVATION,
+    SERVICE_DELETE_SCHEDULE,
     SERVICE_PAUSE_DEVICE,
+    SERVICE_RENAME_PROFILE,
     SERVICE_SET_BLOCKED_APPS,
     SERVICE_SET_CUSTOM_DNS,
     SERVICE_SET_DEVICE_NICKNAME,
@@ -75,6 +85,7 @@ from .const import (
     SERVICE_SET_DEVICE_TYPE,
     SERVICE_UPDATE_PORT_FORWARD,
     SERVICE_UPDATE_RESERVATION,
+    SERVICE_UPDATE_SCHEDULE,
     TIER_DAILY,
     TIER_FAST,
 )
@@ -203,6 +214,58 @@ SET_DEVICE_PROFILE_SCHEMA = _device_schema(
 PAUSE_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_PAUSED): cv.boolean})
 BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
 
+_NAME = vol.All(cv.string, str.strip, vol.Length(min=1))
+
+
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_DAYS = vol.All(
+    cv.ensure_list,
+    vol.Length(min=1),
+    [vol.All(cv.string, str.strip, str.lower, vol.In(DAYS))],
+)
+
+# A profile by name or ID, on any loaded network unless target_network says.
+_PROFILE_TARGET = {
+    vol.Optional(ATTR_TARGET_NETWORK, default=[]): _TARGETS,
+    vol.Required(ATTR_PROFILE): _NAME,
+}
+
+CREATE_SCHEDULE_SCHEMA = vol.Schema(
+    {
+        **_PROFILE_TARGET,
+        vol.Required(ATTR_NAME): _NAME,
+        vol.Required(ATTR_DAYS): _DAYS,
+        vol.Required(ATTR_START): cv.time,
+        vol.Required(ATTR_END): cv.time,
+        vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+    }
+)
+
+UPDATE_SCHEDULE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_PROFILE_TARGET,
+            vol.Required(ATTR_SCHEDULE): _NAME,
+            vol.Optional(ATTR_NAME): _NAME,
+            vol.Optional(ATTR_DAYS): _DAYS,
+            vol.Optional(ATTR_START): cv.time,
+            vol.Optional(ATTR_END): cv.time,
+            vol.Optional(ATTR_ENABLED): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_NAME, ATTR_DAYS, ATTR_START, ATTR_END, ATTR_ENABLED),
+)
+
+DELETE_SCHEDULE_SCHEMA = vol.Schema(
+    {**_PROFILE_TARGET, vol.Required(ATTR_SCHEDULE): _NAME}
+)
+
+CREATE_PROFILE_SCHEMA = vol.Schema(
+    {**_TARGET_NETWORK_REQUIRED, vol.Required(ATTR_NAME): _NAME}
+)
+RENAME_PROFILE_SCHEMA = vol.Schema({**_PROFILE_TARGET, vol.Required(ATTR_NAME): _NAME})
+DELETE_PROFILE_SCHEMA = vol.Schema(_PROFILE_TARGET)
+
 
 def _canonical(key: str) -> Any:
     """A string field in the one spelling eero stores (see canonical_field)."""
@@ -284,21 +347,39 @@ class _ActionFailures:
             )
 
 
+def _targeted_entries(
+    hass: HomeAssistant, target_network: list[Any]
+) -> list[tuple[ConfigEntry, EeroRuntime, list[EeroNetwork]]]:
+    """Each loaded entry, with those of its networks that target_network names.
+
+    A network matches by its ID or its exact name; an empty target_network
+    matches every network. An entry with no matching network is listed too,
+    with none, so that an action still refreshes it.
+    """
+    found: list[tuple[ConfigEntry, EeroRuntime, list[EeroNetwork]]] = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is not ConfigEntryState.LOADED:
+            continue
+        runtime: EeroRuntime = entry.runtime_data
+        networks = [
+            network
+            for network in runtime.account.networks
+            if not target_network
+            or network.id in target_network
+            or network.name in target_network
+        ]
+        found.append((entry, runtime, networks))
+    return found
+
+
 async def _async_set_blocked_apps(service: ServiceCall) -> None:
     hass = service.hass
     blocked_apps = service.data[ATTR_BLOCKED_APPS]
     target_profile = service.data[ATTR_TARGET_PROFILE]
     target_network = service.data[ATTR_TARGET_NETWORK]
     failures = _ActionFailures(hass)
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is not ConfigEntryState.LOADED:
-            continue
-        runtime: EeroRuntime = entry.runtime_data
-        for network in runtime.account.networks:
-            if target_network and not (
-                network.id in target_network or network.name in target_network
-            ):
-                continue
+    for entry, runtime, networks in _targeted_entries(hass, target_network):
+        for network in networks:
             for profile in network.profiles:
                 if profile.id not in runtime.resources[network.known_id][CONF_PROFILES]:
                     continue
@@ -327,15 +408,8 @@ async def _async_network_action(
     others; the failures are reported together at the end.
     """
     failures = _ActionFailures(hass)
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is not ConfigEntryState.LOADED:
-            continue
-        runtime: EeroRuntime = entry.runtime_data
-        for network in runtime.account.networks:
-            if target_network and not (
-                network.id in target_network or network.name in target_network
-            ):
-                continue
+    for entry, runtime, networks in _targeted_entries(hass, target_network):
+        for network in networks:
             await failures.run(entry, action(network))
         await runtime.coordinator(TIER_DAILY).async_request_refresh()
     failures.raise_if_any()
@@ -484,15 +558,8 @@ def _find_client(
     ip = data.get(ATTR_IP)
     matchers = [_device_matcher(hass, device_id) for device_id in _ha_device_ids(hass, data)]
     found: list[tuple[ConfigEntry, EeroRuntime, EeroClient]] = []
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is not ConfigEntryState.LOADED:
-            continue
-        runtime: EeroRuntime = entry.runtime_data
-        for network in runtime.account.networks:
-            if target_network and not (
-                network.id in target_network or network.name in target_network
-            ):
-                continue
+    for entry, runtime, networks in _targeted_entries(hass, target_network):
+        for network in networks:
             for client in network.clients:
                 if mac is not None and _bare_mac(client.mac or "") != mac:
                     continue
@@ -560,31 +627,48 @@ async def _async_set_device_type(service: ServiceCall) -> None:
     )
 
 
-def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
-    """The one profile whose ID is reference, else whose name is (in any case).
+def _match_one[T](
+    items: list[T],
+    reference: str,
+    id_of: Callable[[T], str | None],
+    name_of: Callable[[T], str | None],
+    kind: str,
+    placeholders: dict[str, str],
+) -> T:
+    """The one item whose ID is reference, else whose name is (in any case).
 
-    Raises profile_not_found or profile_ambiguous: two profiles may share a
-    name, and an action must never guess.
+    Raises <kind>_not_found or <kind>_ambiguous: two profiles, or two
+    pauses, may share a name, and an action must never guess.
     """
-    found = [profile for profile in profiles if profile.id == reference]
+    found = [item for item in items if id_of(item) == reference]
     if not found:
         wanted = reference.strip().lower()
-        found = [
-            profile for profile in profiles if (profile.name or "").strip().lower() == wanted
-        ]
+        found = [item for item in items if (name_of(item) or "").strip().lower() == wanted]
     if not found:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key="profile_not_found",
-            translation_placeholders={"profile": reference},
+            translation_key=f"{kind}_not_found",
+            translation_placeholders=placeholders,
         )
     if len(found) > 1:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key="profile_ambiguous",
-            translation_placeholders={"profile": reference, "count": str(len(found))},
+            translation_key=f"{kind}_ambiguous",
+            translation_placeholders={**placeholders, "count": str(len(found))},
         )
     return found[0]
+
+
+def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
+    """The one profile whose ID is reference, else whose name is (in any case)."""
+    return _match_one(
+        profiles,
+        reference,
+        lambda profile: profile.id,
+        lambda profile: profile.name,
+        "profile",
+        {"profile": reference},
+    )
 
 
 async def _async_mapped(hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[Any]) -> Any:
@@ -717,6 +801,157 @@ async def _async_update_port_forward(service: ServiceCall) -> None:
     )
 
 
+async def _async_find_profile(
+    hass: HomeAssistant, data: dict[str, Any]
+) -> tuple[ConfigEntry, EeroRuntime, EeroProfile]:
+    """Read the profiles of every targeted network now; return the one named.
+
+    Every profile is searched, not only those configured as entities. A
+    network whose profiles cannot be read does not stop the search on the
+    others; its failure is raised only when no profile matched.
+    """
+    reference = data[ATTR_PROFILE]
+    candidates: list[tuple[ConfigEntry, EeroRuntime, EeroProfile]] = []
+    failures = _ActionFailures(hass)
+    for entry, runtime, networks in _targeted_entries(hass, data[ATTR_TARGET_NETWORK]):
+        for network in networks:
+
+            async def read(
+                entry: ConfigEntry = entry,
+                runtime: EeroRuntime = runtime,
+                network: EeroNetwork = network,
+            ) -> None:
+                for profile in await network.async_read_profiles():
+                    candidates.append((entry, runtime, profile))
+
+            await failures.run(entry, read())
+    try:
+        return _match_one(
+            candidates,
+            reference,
+            lambda item: item[2].id,
+            lambda item: item[2].name,
+            "profile",
+            {"profile": reference},
+        )
+    except ServiceValidationError as error:
+        if error.translation_key == "profile_not_found":
+            failures.raise_if_any()
+        raise
+
+
+async def _async_find_schedule(
+    hass: HomeAssistant, entry: ConfigEntry, profile: EeroProfile, reference: str
+) -> dict[str, Any]:
+    """Read the profile's pauses now; return the one with this ID or name."""
+    return _match_one(
+        await _async_mapped(hass, entry, profile.async_read_schedules()),
+        reference,
+        pause_id,
+        lambda pause: pause.get("name"),
+        "schedule",
+        {"schedule": reference, "profile": profile.name or str(profile.id)},
+    )
+
+
+async def _async_create_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    failures = _ActionFailures(hass)
+    await failures.run(
+        entry,
+        profile.async_create_schedule(
+            service.data[ATTR_NAME],
+            [day.capitalize() for day in service.data[ATTR_DAYS]],
+            service.data[ATTR_START],
+            service.data[ATTR_END],
+            service.data[ATTR_ENABLED],
+        ),
+    )
+    await runtime.coordinator(TIER_DAILY).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_update_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    changes: dict[str, Any] = {
+        key: service.data[key]
+        for key in (ATTR_NAME, ATTR_START, ATTR_END, ATTR_ENABLED)
+        if key in service.data
+    }
+    if ATTR_DAYS in service.data:
+        changes[ATTR_DAYS] = [day.capitalize() for day in service.data[ATTR_DAYS]]
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_update_schedule(pause, changes))
+    await runtime.coordinator(TIER_DAILY).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_delete_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_delete_schedule(pause))
+    await runtime.coordinator(TIER_DAILY).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_create_profile(service: ServiceCall) -> None:
+    """Create a profile on each targeted network that has none of that name."""
+    hass = service.hass
+    name = service.data[ATTR_NAME]
+    failures = _ActionFailures(hass)
+    for entry, runtime, networks in _targeted_entries(hass, service.data[ATTR_TARGET_NETWORK]):
+        for network in networks:
+
+            async def create(network: EeroNetwork = network) -> None:
+                profiles = await network.async_read_profiles()
+                if any(
+                    (profile.name or "").strip().lower() == name.lower() for profile in profiles
+                ):
+                    return
+                await network.async_create_profile(name)
+
+            await failures.run(entry, create())
+        await runtime.coordinator(TIER_FAST).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_rename_profile(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    if profile.name == service.data[ATTR_NAME]:
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_rename(service.data[ATTR_NAME]))
+    await runtime.coordinator(TIER_FAST).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_delete_profile(service: ServiceCall) -> None:
+    """Delete a profile that is not configured as entities.
+
+    A configured profile is refused: its entities, and the per-profile reads
+    of every poll, would point at a profile that no longer exists. Removing
+    it from the integration's options first takes both away.
+    """
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    if profile.id in runtime.resources.get(profile.network.known_id, {}).get(CONF_PROFILES, []):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="profile_configured",
+            translation_placeholders={"profile": profile.name or str(profile.id)},
+        )
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_delete())
+    await runtime.coordinator(TIER_FAST).async_request_refresh()
+    failures.raise_if_any()
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -797,4 +1032,40 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_UPDATE_PORT_FORWARD,
         _async_update_port_forward,
         schema=UPDATE_PORT_FORWARD_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CREATE_SCHEDULE,
+        _async_create_schedule,
+        schema=CREATE_SCHEDULE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_SCHEDULE,
+        _async_update_schedule,
+        schema=UPDATE_SCHEDULE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_DELETE_SCHEDULE,
+        _async_delete_schedule,
+        schema=DELETE_SCHEDULE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CREATE_PROFILE,
+        _async_create_profile,
+        schema=CREATE_PROFILE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RENAME_PROFILE,
+        _async_rename_profile,
+        schema=RENAME_PROFILE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_DELETE_PROFILE,
+        _async_delete_profile,
+        schema=DELETE_PROFILE_SCHEMA,
     )

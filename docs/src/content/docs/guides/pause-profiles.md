@@ -85,5 +85,6 @@ If the same bedtime applies every night, you do not need an automation:
 ## Related
 
 - [Profile entities](/reference/entities/profile/): every entity of a profile device.
+- [Profiles and scheduled pauses](/reference/actions/#profiles-and-scheduled-pauses): create, change, and delete a profile's scheduled pauses, and the profiles themselves, from an action.
 - [Content filters and blocked apps](/guides/content-filters/): filter content for the profile without pausing it.
 - [Recipes](/guides/recipes/): a full example that pauses the profile each night.
