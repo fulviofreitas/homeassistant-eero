@@ -199,7 +199,8 @@ def test_name_mac() -> None:
     assert client.name_mac == "Phone (aa)"
 
 
-def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
+def test_profile_assignment_options_are_the_profile_names() -> None:
+    """No "no profile" option: eero refuses taking a device out of every profile."""
     hub = build_hub()
     client = make_client(
         hub,
@@ -212,11 +213,33 @@ def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
             }
         },
     )
-    assert client.profile_assignment_options == [
-        eero_api.client.UNASSIGNED_PROFILE,
-        "Kids",
-        "Adults",
+    assert client.profile_assignment_options == ["Kids", "Adults"]
+
+
+def test_profile_assignment_options_list_a_profile_named_unassigned() -> None:
+    hub = build_hub()
+    client = make_client(
+        hub,
+        network_overrides={
+            "profiles": {
+                "data": [
+                    {"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"},
+                    {"url": f"{NETWORK_URL}/profiles/p2", "name": "Unassigned"},
+                ]
+            }
+        },
+    )
+    assert client.profile_assignment_options == ["Kids", "Unassigned"]
+
+
+def test_profile_device_urls_sends_each_device_once() -> None:
+    urls = [
+        f"{NETWORK_URL}/devices/a1",
+        f"{NETWORK_URL}/devices/b2",
+        f"{NETWORK_URL}/devices/a1/",
+        "/2.3/networks/1/devices/b2",
     ]
+    assert eero_api.client.profile_device_urls(urls) == urls[:2]
 
 
 def test_profile_assignment_options_empty_when_profiles_not_fetched() -> None:
@@ -325,7 +348,7 @@ def test_profile_assignment_none_when_profiles_never_fetched() -> None:
     assert client.profile_assignment is None
 
 
-def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
+def test_profile_assignment_none_when_not_in_any_profile() -> None:
     hub = build_hub()
     client = make_client(
         hub,
@@ -333,7 +356,7 @@ def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
             "profiles": {"data": [{"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"}]}
         },
     )
-    assert client.profile_assignment == eero_api.client.UNASSIGNED_PROFILE
+    assert client.profile_assignment is None
 
 
 def test_profile_assignment_resolves_assigned_profile_name() -> None:
