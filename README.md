@@ -339,7 +339,7 @@ Their state comes from the profile's DNS-policy settings, read in the daily tier
 | Connected | binary_sensor | Whether the device is connected. Wireless clients add band, channel and bandwidth attributes. | |
 | Paused | switch | Pauses the device's internet access. | |
 | Blocked | switch | Blocks the device from the network, or unblocks it. | Daily tier |
-| Profile | select | Moves the device to a profile, or to none. | Only on networks with at least one profile selected |
+| Profile | select | Moves the device to another profile (there is no "no profile" option: eero refuses taking a device out of every profile). Unknown while the device is in no profile. | Only on networks with at least one profile selected |
 | IP Address | sensor | The device's IP address. | |
 | Last Active | sensor | When the device was last active. | |
 | Signal Strength | sensor | Wi-Fi signal, in dBm. | Wireless only |
@@ -560,6 +560,7 @@ automation:
 - **eero Plus features** (content filters, ad blocking, advanced security, dynamic DNS, backup networks, most activity metrics) need the subscription.
 - **The polling timeout is at most 30 seconds,** which is the limit of the `eero-api` client.
 - **Live WAN throughput is a sum of per-device usage.** The WAN download and WAN upload sensors add up the live usage the eero cloud reports per connected device after a usage burst, which is what the eero app shows per device; the API has no network-level figure. The burst was verified once on a live network (no eero rebooted, the usage refreshed on most devices within 12 seconds), and the values decay again within about 30 seconds of each burst.
+- **A device cannot be taken out of every profile.** eero refuses rewriting a profile's device list without the device (`error.form.errors`), and a device-level `{"profile": null}` write had no effect. The Profile select therefore only moves a device between profiles. See [docs/eero-api-notes.md](docs/eero-api-notes.md) for the exact requests and results.
 - **With the include filter, new devices are not added.** Only clients selected in the options get entities; use the exclude filter to pick up new devices automatically.
 
 ## Troubleshooting
