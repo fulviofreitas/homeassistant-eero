@@ -156,9 +156,19 @@ No screenshots of Home Assistant or the eero app appear on the site.
   (`hidden: false`). Release-please therefore treats the commit as releasable and opens a patch
   release PR, which ships the new `documentation` URL in `manifest.json`. Nothing is released
   until a maintainer merges that PR.
-- First deploy: see the run result below.
-
-<!-- deploy-result -->
+- First deploy: commit `c9796e2` on 2026-12-07. Deploy Docs run `47763404909` succeeded in
+  47 seconds and uploaded 122 files (deployment `https://50ed094d.homeassistant-eero-docs.pages.dev`).
+  Every step passed. `https://homeassistant-eero-docs.pages.dev/` and `/llms.txt` returned 200
+  with the new content.
+- Other runs on that push: CI Pipeline `47763404953` passed every job, including hassfest, HACS
+  validation, and both Home Assistant test versions (2026.8.0 and 2026.10.0). zizmor and
+  Release Please also passed.
+- Release: release-please opened PR #61, `chore(main): release 2.4.1`, with this commit under
+  **Documentation**. Its CI passed. It is waiting for a maintainer to merge.
+- Auto-Merge: the `pull_request_target` runs on PR #61 ended in `startup_failure`. The same
+  failure has happened on every pull request since at least 2026-12-04, so this change did not
+  cause it.
+- Repository Website field: it was empty and is now `https://homeassistant-eero-docs.pages.dev/`.
 
 ## Wiki retirement
 
