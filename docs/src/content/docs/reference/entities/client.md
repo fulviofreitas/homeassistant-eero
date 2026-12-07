@@ -79,7 +79,7 @@ Turning on **Blocked** removes the device from the network entirely. The device 
 
 | Entity | Entity ID | Options | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
-| Profile | `select.home_game_console_wired_profile` | `Unassigned` and every profile name on the network | fast | <span class="api-tag api-tag--write">write</span>; created only when at least one profile of the network is selected in the integration | Selecting a profile moves the device to it. Selecting `Unassigned` removes the device from its profile. The integration refuses the change with an error when a profile's device list is unknown. |
+| Profile | `select.home_game_console_wired_profile` | Every profile name on the network | fast | <span class="api-tag api-tag--write">write</span>; created only when at least one profile of the network is selected in the integration | Selecting a profile moves the device to it. There's no "no profile" option, because eero refuses taking a device out of every profile. The state is unknown while the device is in no profile. The integration refuses the change with an error when a profile's device list is unknown. |
 
 ## Removing a client device
 

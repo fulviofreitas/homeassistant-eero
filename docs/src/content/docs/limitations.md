@@ -1,6 +1,6 @@
 ---
 title: Known limitations
-description: What the homeassistant-eero integration can't do, and why — Amazon sign-in, cloud-only polling, delayed app events, mesh restarts on DNS changes, network-wide firmware updates, unverified API formats, Passpoint, the write-only guest password, eero Plus features, the 30-second timeout, live WAN throughput, and the include client filter.
+description: What the homeassistant-eero integration can't do, and why — Amazon sign-in, cloud-only polling, delayed app events, mesh restarts on DNS changes, network-wide firmware updates, unverified API formats, Passpoint, the write-only guest password, profile removal, eero Plus features, the 30-second timeout, live WAN throughput, and the include client filter.
 ---
 
 These limits come from the eero cloud API, the eero-api package, or the design of the integration. Each item links to the page with the details.
@@ -22,6 +22,7 @@ These limits come from the eero cloud API, the eero-api package, or the design o
 - **DNS changes restart the mesh.** The **Local DNS Caching** switch and the `eero.set_custom_dns` action cause every eero to reboot a few minutes later. See [Set custom DNS](/guides/custom-dns/).
 - **Firmware updates are network-wide.** Installing from any eero's update entity updates every eero on the network. You can't choose a specific version. See [eero entities](/reference/entities/eero/).
 - **The guest password is write-only.** The integration never shows or logs it, but Home Assistant records the data of the `text.set_value` call that sets it, for example in automation traces. See [Control guest Wi-Fi](/guides/guest-wifi/).
+- **A device can't be taken out of every profile.** eero refuses rewriting a profile's device list without the device (`error.form.errors`), and a device-level `{"profile": null}` write had no effect. The **Profile** select therefore only moves a device between profiles. See [Client entities](/reference/entities/client/).
 - **Passpoint isn't supported.** The eero API offers no way to read its current state.
 
 ## Features and devices
