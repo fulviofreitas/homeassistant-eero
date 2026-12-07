@@ -1,0 +1,125 @@
+---
+/*
+ * Even feature grid for the home page. Each feature has a short monospace
+ * "key" that names the concrete mechanism, so the card does not depend on
+ * an icon to carry meaning.
+ */
+interface Feature {
+	key: string;
+	title: string;
+	body: string; // trusted, authored HTML
+}
+
+const features: Feature[] = [
+	{
+		key: 'device_tracker',
+		title: 'Presence detection',
+		body: 'Device trackers report <code>home</code> while a phone or laptop is connected to your eero network.',
+	},
+	{
+		key: 'switch · bedtime',
+		title: 'Parental controls',
+		body: 'Pause a profile, toggle bedtime schedules, and set content filters (eero Plus) and blocked apps.',
+	},
+	{
+		key: 'switch · button',
+		title: 'Network controls',
+		body: 'Turn the guest network on or off, toggle band steering, SQM, UPnP, WPA3, and more, and reboot eeros.',
+	},
+	{
+		key: 'sensor',
+		title: 'Monitoring',
+		body: 'See connected clients, speed test results, public IP, signal strength, live WAN throughput, and data usage.',
+	},
+	{
+		key: 'eero.*',
+		title: 'Actions for automations',
+		body: 'Manage DHCP reservations, port forwards, custom DNS, and blocked apps with <code>eero.*</code> actions.',
+	},
+	{
+		key: '3 tiers',
+		title: 'Polls responsibly',
+		body: 'The integration uses three polling tiers, backs off on rate limits, and avoids repeated writes that would restart the mesh.',
+	},
+];
+---
+
+<ul class="ea-features not-content">
+	{features.map(({ key, title, body }) => (
+		<li class="ea-feature">
+			<span class="ea-feature__key" aria-hidden="true">{key}</span>
+			<h3 class="ea-feature__title">{title}</h3>
+			<p class="ea-feature__body" set:html={body} />
+		</li>
+	))}
+</ul>
+
+<style>
+	.ea-features {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: 1rem;
+		margin: 1.25rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.ea-feature {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 1.25rem 1.25rem 1.35rem;
+		border: 1px solid var(--ea-border-strong);
+		border-radius: 0.8rem;
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--sl-color-accent) 4%, transparent), transparent 60%),
+			var(--ea-surface);
+		transition: border-color 0.15s ease;
+	}
+
+	.ea-feature:hover {
+		border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--ea-border-strong));
+	}
+
+	.ea-feature__key {
+		align-self: flex-start;
+		padding: 0.15rem 0.5rem;
+		border-radius: 0.35rem;
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	.ea-feature__title {
+		margin: 0.15rem 0 0;
+		font-family: var(--ea-font-display);
+		font-size: 1.125rem;
+		font-weight: 650;
+		letter-spacing: -0.015em;
+		color: var(--sl-color-white);
+	}
+
+	.ea-feature__body {
+		margin: 0;
+		font-size: 0.9375rem;
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+
+	.ea-feature__body :global(code) {
+		font-family: var(--__sl-font-mono);
+		font-size: 0.82em;
+		padding: 0.05em 0.3em;
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg-inline-code);
+		color: var(--sl-color-gray-1);
+	}
+
+	.ea-feature__body :global(a) {
+		color: var(--ea-link);
+		text-underline-offset: 0.2em;
+	}
+</style>

@@ -1,0 +1,177 @@
+---
+/*
+ * Two install methods side by side: HACS (primary) and manual. The custom
+ * repository URL uses Expressive Code's copy button. Zero client-side JS of
+ * our own.
+ */
+import { Code } from '@astrojs/starlight/components';
+
+const hacsLink =
+	'https://my.home-assistant.io/redirect/hacs_repository/?owner=fulviofreitas&repository=homeassistant-eero&category=integration';
+const repoUrl = 'https://github.com/fulviofreitas/homeassistant-eero';
+const releaseUrl = 'https://github.com/fulviofreitas/homeassistant-eero/releases/latest';
+---
+
+<div class="ea-install not-content" role="group" aria-label="Install methods">
+	<section class="ea-install__card ea-install__card--primary" aria-labelledby="ea-install-hacs">
+		<header class="ea-install__head">
+			<span class="ea-install__tool">HACS</span>
+			<h3 id="ea-install-hacs" class="ea-install__title">Install with HACS</h3>
+		</header>
+		<p class="ea-install__text">Add this custom repository in HACS with type <strong>Integration</strong>, download the integration, and restart Home Assistant.</p>
+		<div class="ea-install__code">
+			<Code code={repoUrl} lang="text" frame="none" />
+		</div>
+		<div class="ea-install__actions">
+			<a class="ea-install__button" href={hacsLink} target="_blank" rel="noopener">Open in HACS</a>
+			<a class="ea-install__more" href="/installation/">Installation details</a>
+		</div>
+	</section>
+
+	<section class="ea-install__card" aria-labelledby="ea-install-manual">
+		<header class="ea-install__head">
+			<span class="ea-install__tool">Manual</span>
+			<h3 id="ea-install-manual" class="ea-install__title">Install by hand</h3>
+		</header>
+		<p class="ea-install__text">
+			Download <code>eero.zip</code> from the <a href={releaseUrl}>latest GitHub release</a>, extract it to
+			<code>config/custom_components/eero/</code>, and restart Home Assistant.
+		</p>
+		<div class="ea-install__actions">
+			<a class="ea-install__more" href={releaseUrl}>Download eero.zip</a>
+			<a class="ea-install__more" href="/installation/">Installation details</a>
+		</div>
+	</section>
+</div>
+
+<style>
+	.ea-install {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+		gap: 0.75rem;
+		margin-block: 1rem 0.5rem;
+	}
+
+	.ea-install__card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+		padding: 1.1rem 1.15rem 1.15rem;
+		border: 1px solid var(--ea-border-strong);
+		border-radius: 0.7rem;
+		background: var(--ea-surface-2);
+	}
+
+	.ea-install__card--primary {
+		border-color: color-mix(in srgb, var(--sl-color-accent) 45%, var(--ea-border-strong));
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--sl-color-accent) 5%, transparent), transparent 70%),
+			var(--ea-surface-2);
+	}
+
+	.ea-install__head {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+	}
+
+	.ea-install__tool {
+		padding: 0.15rem 0.5rem;
+		border-radius: 0.35rem;
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.6875rem;
+		font-weight: 650;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.ea-install__title {
+		margin: 0;
+		font-family: var(--ea-font-display);
+		font-size: 1.0625rem;
+		font-weight: 650;
+		letter-spacing: -0.015em;
+		color: var(--sl-color-white);
+	}
+
+	.ea-install__text {
+		margin: 0;
+		font-size: 0.9375rem;
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+
+	.ea-install__text code {
+		font-family: var(--__sl-font-mono);
+		font-size: 0.82em;
+		padding: 0.05em 0.3em;
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg-inline-code);
+		color: var(--sl-color-gray-1);
+		overflow-wrap: anywhere;
+	}
+
+	.ea-install__text a,
+	.ea-install__more {
+		color: var(--ea-link);
+		text-underline-offset: 0.2em;
+	}
+
+	.ea-install__code {
+		border: 1px solid var(--ea-border);
+		border-radius: 0.5rem;
+		overflow: hidden;
+	}
+
+	.ea-install__code :global(.expressive-code) {
+		margin: 0;
+	}
+
+	.ea-install__code :global(.expressive-code .frame) {
+		box-shadow: none;
+	}
+
+	.ea-install__code :global(.expressive-code pre) {
+		border: 0;
+		border-radius: 0;
+		background: var(--ea-surface);
+	}
+
+	/* Wrap the URL instead of scrolling it inside the box. */
+	.ea-install__code :global(.expressive-code pre > code) {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	/* Keep the copy button visible: there is nothing else in the box. */
+	.ea-install__code :global(.expressive-code .copy button) {
+		opacity: 0.75;
+	}
+
+	.ea-install__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1.1rem;
+		margin-top: auto;
+		font-size: 0.9375rem;
+	}
+
+	.ea-install__button {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.5rem 1rem;
+		border-radius: 999px;
+		background: var(--sl-color-accent);
+		color: var(--sl-color-black);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.ea-install__button:hover {
+		background: var(--sl-color-accent-high);
+	}
+</style>

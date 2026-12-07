@@ -1,0 +1,48 @@
+---
+title: Home Assistant integration for eero networks
+description: homeassistant-eero is an unofficial Home Assistant custom integration that adds your eero networks, eeros, profiles, and devices as entities and provides eero.* actions for automations.
+template: splash
+hero:
+  title: Bring your eero network into <span class="ea-grad">Home Assistant</span>
+  tagline: homeassistant-eero is an unofficial custom integration that reads your eero networks, eeros, profiles, and devices from the eero cloud, and lets you control them from automations and dashboards.
+  actions:
+    - text: Quick start
+      link: /getting-started/quick-start/
+      icon: right-arrow
+    - text: Introduction
+      link: /getting-started/introduction/
+      variant: secondary
+    - text: View on GitHub
+      link: https://github.com/fulviofreitas/homeassistant-eero
+      icon: github
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import InstallStrip from '../../components/InstallStrip.astro';
+import FeatureGrid from '../../components/FeatureGrid.astro';
+
+## Install
+
+<InstallStrip />
+
+The integration requires Home Assistant 2026.8.0 or later. For step-by-step instructions, see [Installation](/installation/).
+
+## What you get
+
+<FeatureGrid />
+
+## Explore the docs
+
+<CardGrid>
+	<LinkCard title="Quick start" href="/getting-started/quick-start/" description="Install the integration, sign in, and see your first eero entities." />
+	<LinkCard title="Setup walkthrough" href="/configuration/setup/" description="Sign in, verify your code, and choose the networks, eeros, profiles, and devices to add." />
+	<LinkCard title="Entities reference" href="/reference/entities/overview/" description="Every entity per device type, with its default state and polling tier." />
+	<LinkCard title="Actions reference" href="/reference/actions/" description="Every eero.* action and its fields, including which ones restart the mesh." />
+</CardGrid>
+
+<aside class="ea-disclaimer" aria-label="Disclaimer">
+	<p>
+		<strong>Unofficial project.</strong> homeassistant-eero is not affiliated with or endorsed by eero or Amazon. It uses the undocumented eero cloud API, which can change without notice. Accounts that sign in with Amazon are not supported; see <a href="/getting-started/prerequisites/">Prerequisites</a>.
+	</p>
+</aside>

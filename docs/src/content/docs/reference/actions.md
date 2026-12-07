@@ -1,0 +1,294 @@
+---
+title: Actions
+description: Reference for the six eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, and set custom DNS, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
+---
+
+The integration adds six actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
+
+The field descriptions below come from the integration's `services.yaml` and `strings.json`. The UI shows plain text inputs for these fields, because the integration defines no selectors.
+
+## Common behavior
+
+These rules apply to all six actions.
+
+- **Targets.** `target_network` takes one network name or ID, or a list of them. A network matches when its numeric ID or its exact name, which is case-sensitive, equals the value. The nickname and the city shown in the setup flow do not match.
+- **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
+- **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
+- **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
+- **Refresh.** `eero.set_blocked_apps` refreshes the fast tier. The other five actions refresh the daily tier. The refresh runs even when nothing was sent. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Return data.** No action returns data.
+- **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
+
+<span class="api-tag api-tag--write">write</span> marks every action on this page as one that changes the network. <span class="api-tag api-tag--reboot">restarts mesh</span> marks `eero.set_custom_dns`, the only action that restarts every eero.
+
+## `eero.set_blocked_apps`
+
+<span class="api-tag api-tag--write">write</span>
+
+Sets the list of blocked apps for each matching profile. The list you give replaces the profile's current list, so an empty list unblocks every supported app. The integration does not check for eero Plus before it calls the eero API. If the API rejects the call, you see the `api_error` message.
+
+The action affects only the profiles that are selected in the resources step for each entry and that match `target_profile`. It always sends the list, because it does not compare it with the current one. It refreshes the fast tier.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `blocked_apps` | List of strings. A single string is accepted. | Yes | None | None (plain input) | Apps to block. Each value must be one of the values in the list below. An empty list unblocks all supported apps. |
+| `target_profile` | List of strings | No | All configured profiles | None (plain input) | Name or ID of each profile to change. |
+| `target_network` | List of strings | No | All networks | None (plain input) | Name or ID of each network that holds the profiles. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_blocked_apps
+data:
+  blocked_apps:
+    - tiktok
+    - roblox
+  target_profile: Kids
+  target_network: Home
+```
+
+<details>
+<summary>Valid blocked_apps values</summary>
+
+The integration accepts 72 values. They are case-sensitive, and `last.fm` contains a dot.
+
+- `activision_blizzard`
+- `alibaba`
+- `amazon`
+- `amazon_video`
+- `apple`
+- `apple_itunes`
+- `audible`
+- `badoo`
+- `blizzard`
+- `bytedance`
+- `cbs`
+- `clash_of_clans`
+- `clash_royale`
+- `costco`
+- `craigslist`
+- `discord`
+- `disney`
+- `disney_plus`
+- `disqus`
+- `ebay`
+- `electronic_arts`
+- `epic_games`
+- `etsy`
+- `facebook`
+- `facebook_messenger`
+- `gmail`
+- `google_hangouts`
+- `google_voice`
+- `hbo`
+- `hulu`
+- `iheartradio`
+- `instagram`
+- `kik`
+- `last.fm`
+- `linkedin`
+- `microsoft_outlook`
+- `microsoft_teams`
+- `minecraft`
+- `netflix`
+- `nintendo`
+- `okcupid`
+- `pandora`
+- `pinterest`
+- `playstation`
+- `plex`
+- `reddit`
+- `roblox`
+- `signal`
+- `skype`
+- `slack`
+- `snapchat`
+- `soundcloud`
+- `spotify`
+- `steam`
+- `stream`
+- `target`
+- `ticketmaster`
+- `tiktok`
+- `tinder`
+- `tumblr`
+- `twitch`
+- `twitter`
+- `ubisoft`
+- `vimeo`
+- `walmart`
+- `wechat`
+- `whatsapp`
+- `xbox`
+- `xbox_live`
+- `yahoo_mail`
+- `youtube`
+- `zoom_video`
+
+</details>
+
+**Errors**
+
+- `auth_failed`: "The eero session has expired. Sign in again from the integration page."
+- `api_error`: "The eero API rejected the request: {error}"
+- A value outside the list fails validation. Home Assistant reports it as invalid data, and the integration does not translate that message.
+
+## `eero.create_reservation`
+
+<span class="api-tag api-tag--write">write</span>
+
+Creates a DHCP reservation on each matching network. The integration checks the reservations it read in the last daily poll. If a reservation with the same IP address and the same MAC address already exists, it sends nothing for that network. The MAC address comparison is exact, so its letter case and separators must match the value the API reports. The integration does not check that the IP address is valid.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that gets the reservation. |
+| `ip` | String | Yes | None | None (plain input) | The reserved IP address. |
+| `mac` | String | Yes | None | None (plain input) | The device's MAC address. |
+| `description` | String | No | Not sent | None (plain input) | A label for the reservation. |
+| `public_static_ip` | Boolean | No | Not sent | None (plain input) | Whether the reservation also gets a public static IP. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.create_reservation
+data:
+  target_network: Home
+  ip: 192.0.2.50
+  mac: "00:00:5e:00:53:01"
+  description: Office printer
+  public_static_ip: false
+```
+
+**Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## `eero.delete_reservation`
+
+<span class="api-tag api-tag--write">write</span>
+
+Deletes a DHCP reservation by its ID from each matching network. The integration does not check whether the reservation exists, so it always sends the request.
+
+Use the reservation's ID, not an IP address. The `reservations` attribute of the network's **Reservations** sensor maps each ID to its description, for example `1234567: Office printer`. The `services.yaml` example suggests an IP address is also accepted. The integration treats the value as an ID only.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that holds the reservation. |
+| `reservation` | String | Yes | None | None (plain input) | The reservation's ID. |
+| `delete_forwards` | Boolean | No | Not sent | None (plain input) | Whether to also delete the port forwards that point at this reservation's IP address. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.delete_reservation
+data:
+  target_network: Home
+  reservation: "1234567"
+  delete_forwards: true
+```
+
+**Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## `eero.create_port_forward`
+
+<span class="api-tag api-tag--write">write</span>
+
+Creates a port forward on each matching network. If the daily poll shows a forward with the same IP address, client port, gateway port, and protocol, the integration sends nothing for that network. The port fields accept any integer of 0 or greater, with no upper limit, and the integration does not check that the protocol is `tcp` or `udp`.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that gets the forward. |
+| `ip` | String | Yes | None | None (plain input) | The internal IP address to forward to. |
+| `client_port` | Integer, 0 or greater | Yes | None | None (plain input) | The internal port to forward to. |
+| `gateway_port` | Integer, 0 or greater | Yes | None | None (plain input) | The external port to forward from. |
+| `protocol` | String | Yes | None | None (plain input) | The protocol, such as `tcp` or `udp`. |
+| `description` | String | No | Not sent | None (plain input) | A label for the forward. |
+| `enabled` | Boolean | No | `true` | None (plain input) | Whether the forward is active. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.create_port_forward
+data:
+  target_network: Home
+  ip: 192.0.2.50
+  client_port: 8080
+  gateway_port: 8080
+  protocol: tcp
+  description: Home server
+  enabled: true
+```
+
+**Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## `eero.delete_port_forward`
+
+<span class="api-tag api-tag--write">write</span>
+
+Deletes a port forward by its ID from each matching network. The integration does not check whether the forward exists, so it always sends the request.
+
+The forward's ID is the key of the `forwards` attribute of the network's **Port forwards** sensor. The attribute maps each ID to its description.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that holds the forward. |
+| `forward` | String | Yes | None | None (plain input) | The forward's ID. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.delete_port_forward
+data:
+  target_network: Home
+  forward: "7654321"
+```
+
+**Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## `eero.set_custom_dns`
+
+<span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--reboot">restarts mesh</span>
+
+:::caution[Restarts the mesh]
+Every DNS write reboots every eero on the network a few minutes after the change. Devices can lose their connection while the mesh restarts. The action sends at most one write per network, and it sends nothing when the network already has the requested settings. Do not retry this action in a loop or on a schedule.
+:::
+
+Sets the custom DNS servers for each matching network, or switches the network back to automatic DNS. The integration handles each network in this order:
+
+1. It reads the DNS settings the network already has.
+2. If `automatic` is `true`, it ignores `ipv4` and `ipv6`. It sends nothing when both address families are already automatic. Otherwise it sends one write that switches to automatic.
+3. Otherwise, it compares each supplied address family with the current custom servers. The comparison ignores the order of the servers and treats IPv6 addresses in their full and compressed forms as equal. A family that already matches is not sent. The addresses of the families that changed go in one write. A family you do not supply is left unchanged.
+4. If nothing changed, it sends nothing. If the call has neither `ipv4`, `ipv6`, nor `automatic: true`, the action does nothing.
+5. It refreshes the daily tier.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network to change. |
+| `ipv4` | List of strings | No | Not sent | None (plain input) | IPv4 DNS server addresses. A family you do not supply is left unchanged. |
+| `ipv6` | List of strings | No | Not sent | None (plain input) | IPv6 DNS server addresses. A family you do not supply is left unchanged. |
+| `automatic` | Boolean | No | `false` | None (plain input) | Switches both address families back to automatic (ISP-provided) DNS. Ignores `ipv4` and `ipv6`. |
+
+Write each address as its own list item. The `services.yaml` example shows one comma-separated string. The integration does not split strings on commas, so that string is sent as one address.
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_custom_dns
+data:
+  target_network: Home
+  ipv4:
+    - 192.0.2.53
+    - 192.0.2.54
+  ipv6:
+    - "2001:db8::53"
+```
+
+To switch back to automatic DNS:
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_custom_dns
+data:
+  target_network: Home
+  automatic: true
+```
+
+**Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## Summary
+
+| Action | Required fields | Optional fields (default) | Refresh | Skips when identical | Restarts mesh |
+| --- | --- | --- | --- | --- | --- |
+| `eero.set_blocked_apps` | `blocked_apps` | `target_profile` (all profiles), `target_network` (all networks) | Fast | No | No |
+| `eero.create_reservation` | `target_network`, `ip`, `mac` | `description`, `public_static_ip` | Daily | Yes, when the IP and MAC match | No |
+| `eero.delete_reservation` | `target_network`, `reservation` | `delete_forwards` | Daily | No | No |
+| `eero.create_port_forward` | `target_network`, `ip`, `client_port`, `gateway_port`, `protocol` | `description`, `enabled` (`true`) | Daily | Yes, when the IP, ports, and protocol match | No |
+| `eero.delete_port_forward` | `target_network`, `forward` | None | Daily | No | No |
+| `eero.set_custom_dns` | `target_network` | `ipv4`, `ipv6`, `automatic` (`false`) | Daily | Yes, per address family, or when already automatic | Yes, a few minutes after the write |
+
+The integration does not confirm whether reservation or port forward writes restart the mesh, so those actions carry only the write tag.

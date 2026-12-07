@@ -1,10 +1,11 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
+[![Documentation](https://img.shields.io/badge/docs-homeassistant--eero--docs.pages.dev-2ee59d.svg?style=for-the-badge)](https://homeassistant-eero-docs.pages.dev/)
 
 # eero for Home Assistant
 
 A custom integration that brings eero mesh Wi-Fi networks into [Home Assistant](https://www.home-assistant.io). It reads your networks, eeros, profiles and connected devices from the eero cloud, and lets you control them: pause a profile, block a device, toggle the guest network, change network settings, install firmware, and more.
 
-This page is the integration's user documentation.
+**Documentation:** <https://homeassistant-eero-docs.pages.dev/>. This README is a summary of the same material; see [Documentation](#documentation).
 
 ## About this fork
 
@@ -14,6 +15,7 @@ This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home
 
 ## Contents
 
+- [Documentation](#documentation)
 - [Supported devices](#supported-devices)
 - [Use cases](#use-cases)
 - [Prerequisites](#prerequisites)
@@ -29,6 +31,18 @@ This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home
 - [Removing the integration](#removing-the-integration)
 - [Credit](#credit)
 - [Repository Metrics](#-repository-metrics)
+
+## Documentation
+
+The documentation site at [homeassistant-eero-docs.pages.dev](https://homeassistant-eero-docs.pages.dev/) is the full manual for this integration. It replaces the GitHub wiki and covers:
+
+- [Installation](https://homeassistant-eero-docs.pages.dev/installation/) and the [quick start](https://homeassistant-eero-docs.pages.dev/getting-started/quick-start/).
+- The [setup walkthrough](https://homeassistant-eero-docs.pages.dev/configuration/setup/), the options flow, reconfigure, and [data updates and polling](https://homeassistant-eero-docs.pages.dev/configuration/data-updates/).
+- Task guides, such as [presence detection](https://homeassistant-eero-docs.pages.dev/guides/presence/), [custom DNS](https://homeassistant-eero-docs.pages.dev/guides/custom-dns/), and [recipes](https://homeassistant-eero-docs.pages.dev/guides/recipes/).
+- A reference of every [entity](https://homeassistant-eero-docs.pages.dev/reference/entities/overview/) and [action](https://homeassistant-eero-docs.pages.dev/reference/actions/), plus [troubleshooting](https://homeassistant-eero-docs.pages.dev/troubleshooting/).
+- Machine-readable versions for AI agents: [`llms.txt`](https://homeassistant-eero-docs.pages.dev/llms.txt).
+
+The site's source is in [`docs/`](docs/).
 
 ## Supported devices
 
