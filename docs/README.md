@@ -36,6 +36,8 @@ npm run preview   # serve docs/dist/ locally
 - Use placeholders only: `you@example.com`, `+15555550100`, `YOUR-NETWORK-ID`, MACs
   `00:00:5e:00:53:xx`, IPs `192.0.2.x` and `2001:db8::`, and generic names such as "Home",
   "Kids", and "Living Room TV".
+- The site is the single source of user documentation. The repository `README.md` only links
+  here; don't copy page content into it.
 - Internal links are root-absolute with a trailing slash, for example `/guides/custom-dns/`.
 - Tag entities and actions with the `api-tag` spans described in `DOCS-SITE-SUMMARY.md`.
 - When the integration changes, update the matching pages under `reference/`; see

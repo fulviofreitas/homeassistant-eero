@@ -53,7 +53,7 @@ release-please reads it on merge to main.
 - [ ] `ruff check .`, `mypy custom_components/eero` and `pytest` pass locally
 - [ ] Still works on the minimum Home Assistant version in `hacs.json`
 - [ ] I tested it on a real Home Assistant instance with a real eero network (say which HA version below)
-- [ ] I have updated `README.md` / `info.md` where behaviour changed
+- [ ] I have updated the documentation site (`docs/`) where behaviour changed
 - [ ] All commits are signed off (`git commit -s`) per the [Developer Certificate of Origin](https://developercertificate.org/)
 
 ## 🧪 Testing

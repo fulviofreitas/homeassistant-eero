@@ -45,7 +45,7 @@ Pressing **Reboot** reboots every eero on the network by design. Devices lose th
 | Preferred Update Time | `select.home_preferred_update_time` | none | fast | <span class="api-tag api-tag--write">write</span> | The hour in which eero installs firmware updates. Options are 24 one-hour windows, listed below. Writes `updates.set_preferred_update_hour` and refreshes the fast tier. |
 
 :::caution[Might restart the mesh]
-The MLO mode write might restart every eero. The code comment says it is unconfirmed and that it may reboot every eero, as the DNS write does. The README also notes that the MLO response format has not been verified on live hardware. Change it only when a restart is acceptable.
+The MLO mode write might restart every eero. The code comment says it is unconfirmed and that it may reboot every eero, as the DNS write does. The MLO response format also hasn't been verified on live hardware. Change it only when a restart is acceptable.
 :::
 
 <details>
@@ -126,7 +126,7 @@ Each activity sensor exists only when you select its metric in the activity metr
 | Unprofiled data usage | `sensor.home_unprofiled_data_usage` | `unprofiled_data_usage_day` | bytes (`data_size`), total, reset at the start of the day in the network's time zone | none | Activity; no eero Plus |
 | Eeros data usage summary | `sensor.home_eeros_data_usage_summary` | `eeros_data_usage_summary_day` | bytes (`data_size`), total, reset at the start of the day | none | Activity; no eero Plus |
 
-All activity sensors are diagnostic. The unprofiled data usage and eeros data usage summary sensors exist on the network device only. The README notes that the eero API formats for these two sensors have not been verified on live hardware, so they might show unknown values or be missing on some networks.
+All activity sensors are diagnostic. The unprofiled data usage and eeros data usage summary sensors exist on the network device only. The eero API formats for these two sensors haven't been verified on live hardware, so they might show unknown values or be missing on some networks.
 
 ## Switches
 
@@ -134,7 +134,7 @@ All activity sensors are diagnostic. The unprofiled data usage and eeros data us
 | --- | --- | --- | --- | --- | --- |
 | Guest Network | `switch.home_guest_network` | `guest_network_name`, `connected_guest_clients` (while on) | fast / fast | <span class="api-tag api-tag--write">write</span> | Turns the guest network on or off. |
 | Band Steering | `switch.home_band_steering` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Uses the network settings write. See the note below. |
-| Smart Queue Management | `switch.home_smart_queue_management` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Sends `{"sqm": true}` or `{"sqm": false}`. The eero API verified that the write applies. Its test saw no restart. The README says a change might restart the mesh, which is not confirmed. |
+| Smart Queue Management | `switch.home_smart_queue_management` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Sends `{"sqm": true}` or `{"sqm": false}`. The eero API verified that the write applies. Its test saw no restart. No restart has been confirmed for this write. |
 | UPnP | `switch.home_upnp` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Uses the network settings write. See the note below. |
 | WPA3 | `switch.home_wpa3` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Uses the network settings write. See the note below. |
 | IPv6 Enabled | `switch.home_ipv6_enabled` | none | fast / none | <span class="api-tag api-tag--write">write</span> | Sets the IPv6 upstream setting only, not the downstream. The integration does not refresh after a write, so the state updates on the next fast poll. Uses the network settings write. |

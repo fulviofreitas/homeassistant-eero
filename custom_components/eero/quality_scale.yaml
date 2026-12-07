@@ -58,7 +58,7 @@ rules:
       PyPI attestations are turned off, so the files carry no provenance.
   docs-actions:
     status: done
-    comment: 'README "Actions" documents all six actions, their fields and an example each.'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/reference/actions/ documents all six actions, their fields and an example each.'
   docs-conditions:
     status: exempt
     comment: The integration provides no conditions.
@@ -68,7 +68,7 @@ rules:
     status: done
   docs-removal-instructions:
     status: done
-    comment: 'README "Removing the integration".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/installation/#remove-the-integration'
   docs-triggers:
     status: exempt
     comment: The integration provides no triggers.
@@ -115,10 +115,10 @@ rules:
       aiohttp session is Home Assistant's shared one and is not closed.
   docs-configuration-parameters:
     status: done
-    comment: 'README "Configuration options" (Configure and Reconfigure), parameters in "Setup parameters".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/configuration/options/ and /configuration/reconfigure/, parameters in /configuration/setup/.'
   docs-installation-parameters:
     status: done
-    comment: 'README "Setup parameters", step by step with defaults and limits.'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/configuration/setup/, step by step with defaults and limits.'
   entity-unavailable:
     status: done
     comment: >-
@@ -181,25 +181,25 @@ rules:
     comment: No discovery; the integration talks only to the cloud API.
   docs-data-update:
     status: done
-    comment: 'README "Data updates" (fast, hourly and daily tiers, backoff).'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/configuration/data-updates/ (fast, hourly and daily tiers, backoff).'
   docs-examples:
     status: done
-    comment: 'README "Examples" (automation YAML).'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/guides/recipes/ (automation YAML).'
   docs-known-limitations:
     status: done
-    comment: 'README "Known limitations".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/limitations/'
   docs-supported-devices:
     status: done
-    comment: 'README "Supported devices".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/getting-started/introduction/#supported-devices-and-features'
   docs-supported-functions:
     status: done
-    comment: 'README "Supported functions", entity tables per device type.'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/reference/entities/overview/, entity pages per device type.'
   docs-troubleshooting:
     status: done
-    comment: 'README "Troubleshooting".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/troubleshooting/'
   docs-use-cases:
     status: done
-    comment: 'README "Use cases".'
+    comment: 'Docs site https://homeassistant-eero-docs.pages.dev/getting-started/introduction/#use-cases'
   dynamic-devices:
     status: done
     comment: >-

@@ -7,7 +7,7 @@ description: Answers to common questions about homeassistant-eero, covering acco
 
 ### Does the integration support Sign in with Amazon?
 
-No. An account that signs in to eero with Amazon cannot be used. Create a separate eero account that signs in with an email address or a phone number, and add it as an admin of your network in the eero app. Then use that account in the setup flow. The repository README links to [step-by-step instructions](https://github.com/schmittx/home-assistant-eero/issues/77#issuecomment-1960875926) from the earlier project.
+No. An account that signs in to eero with Amazon cannot be used. Create a separate eero account that signs in with an email address or a phone number, and add it as an admin of your network in the eero app. Then use that account in the setup flow. For [step-by-step instructions](https://github.com/schmittx/home-assistant-eero/issues/77#issuecomment-1960875926) from the earlier project, and the full list of limits, see [Known limitations](/limitations/).
 
 ### Can I use more than one network or account?
 
@@ -34,7 +34,7 @@ These entities and actions need an eero Plus subscription on the network:
 - Allow Internet Backup on each client.
 - The Data Usage Day and Data Usage Month sensors. Data Usage Week does not need Plus.
 
-The `eero.set_blocked_apps` action is listed in the README as needing Plus, but the integration does not check for it. The eero API may reject the call. See [Actions](/reference/actions/#eeroset_blocked_apps).
+Blocking apps is an eero Plus feature, but the integration doesn't check for the subscription before it calls `eero.set_blocked_apps`. Without eero Plus, the eero API might reject the call. See [Actions](/reference/actions/#eeroset_blocked_apps).
 
 ### I have eero Plus, but some Plus entities are missing. Why?
 

@@ -139,6 +139,7 @@ export default defineConfig({
 					items: [
 						{ label: 'FAQ', slug: 'faq' },
 						{ label: 'Troubleshooting', slug: 'troubleshooting' },
+						{ label: 'Known limitations', slug: 'limitations' },
 					],
 				},
 				{

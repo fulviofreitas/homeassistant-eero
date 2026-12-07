@@ -26,15 +26,17 @@ and how to maintain it. It lives outside `src/content/docs/`, so the site doesn'
     light mode.
   - `api-tag--plus` ("eero Plus"): violet with a leading plus sign, 9.6:1 in dark mode and 7.7:1
     in light mode. Violet keeps it distinct from the cyan `write` tag.
-- 34 content pages plus the home page. For the layout, see [Structure](#structure).
+- 35 content pages plus the home page. For the layout, see [Structure](#structure).
 - `.github/workflows/deploy-docs.yml`: builds `docs/` and uploads `docs/dist/` to Cloudflare Pages.
 
 ### Changed
 
 - `custom_components/eero/manifest.json`: `documentation` now points to
   `https://homeassistant-eero-docs.pages.dev/`. `issue_tracker` is unchanged.
-- `README.md`: a Documentation badge in the header, a pointer under the introduction, and a new
-  Documentation section that links the main site pages. The rest of the README is unchanged.
+- `README.md`: a Documentation badge in the header and a Documentation section. In a follow-up
+  change, the README was cut down to a landing page (description, a task-to-page link table,
+  the HACS install button, project links, and credits), so the site is the single source of user
+  documentation. See [Single source of truth](#single-source-of-truth).
 - `.github/workflows/ci.yml`: the docs-only filter changed from `^(docs|wiki)/` to `^docs/`.
 - `pyproject.toml`: `docs/` is excluded from ruff (`extend-exclude`), mypy (`exclude`), and pytest
   collection (`norecursedirs`, which keeps pytest's default entries).
@@ -68,7 +70,7 @@ docs/
 │   ├── styles/               # theme.css, site.css, reference.css
 │   └── content/docs/
 │       ├── index.mdx
-│       ├── installation.md, faq.md, troubleshooting.md
+│       ├── installation.md, faq.md, troubleshooting.md, limitations.md
 │       ├── getting-started/  # introduction, prerequisites, quick-start
 │       ├── configuration/    # setup, options, reconfigure, data-updates
 │       ├── guides/           # presence, pause-profiles, guest-wifi,
@@ -106,11 +108,11 @@ and `project/**` is demoted.
 
 | Check | Result |
 |---|---|
-| `npm run build` | 36 HTML pages (34 content pages, the home page, and 404). Pagefind indexed 36 files. All five `llms*.txt` files exist. |
-| Internal links and anchors (a script that parses every HTML page in `dist/`) | 2,739 internal links and 941 `#anchor` links checked, 0 broken. The script was also checked against a page with known-bad links. |
-| Sidebar URLs served from `dist/` | All 34 sidebar entries, the home page, the five `llms*.txt` files, the Pagefind script, and the favicon returned 200. |
+| `npm run build` | 37 HTML pages (35 content pages, the home page, and 404). Pagefind indexed 37 files. All five `llms*.txt` files exist. |
+| Internal links and anchors (a script that parses every HTML page in `dist/`) | 2,858 internal links and 962 `#anchor` links checked, 0 broken. The 22 site URLs in `README.md`, `quality_scale.yaml`, and this file also resolve, anchors included. The script was also checked against a page with known-bad links. |
+| Sidebar URLs served from `dist/` | All 35 sidebar entries, the home page, the five `llms*.txt` files, the Pagefind script, and the favicon returned 200. |
 | YAML examples | 40 YAML code blocks parsed, 0 errors. |
-| markdownlint with the repo's `.markdownlint.json` | 37 files, 0 errors. A known-bad test file was flagged, which confirms the config applied. |
+| markdownlint with the repo's `.markdownlint.json` | 40 files (the site pages, `docs/` Markdown, and `README.md`), 0 errors. A known-bad test file was flagged, which confirms the config applied. |
 | ruff (`ruff check .`, ruff 0.16.10, Python 3.13) | Passed. |
 | mypy (`mypy custom_components/eero`, Python 3.14) | No issues in 37 source files. |
 | pytest, plain suite (Python 3.13, `requirements_test.txt`) | 355 passed, run one file per process. |
@@ -184,10 +186,32 @@ no remaining wiki links in the source, tests, or `.github/` files. The `wiki` me
 
 **Maintainer action:** turn off the wiki in **Settings** > **General** > **Features** > **Wikis**.
 
+## Single source of truth
+
+The site is the only place that documents how to use the integration. The README links to it and
+holds no user documentation of its own. When the README was cut down, the following changed:
+
+- Before removal, every README section was checked against the site. Only **Known limitations**
+  was missing, so it became a new page, `limitations.md` (**Help** > **Known limitations**). That
+  page also adds Passpoint, which no other page mentioned. Every other section already had a
+  page: supported devices and use cases (Introduction), prerequisites, installation and removal,
+  setup parameters, options and reconfigure, data updates, supported functions (entity
+  reference), actions, examples (Recipes), troubleshooting, and credits (Introduction).
+- `custom_components/eero/quality_scale.yaml`: the `docs-*` rule comments now cite site URLs
+  instead of README sections.
+- `.github/PULL_REQUEST_TEMPLATE.md`: the checklist asks for updates to the site in `docs/`
+  instead of `README.md` and `info.md`.
+- Site pages no longer cite "the README" as a source (FAQ, network entities, quality scale,
+  Contributing).
+
+Keep it that way: document behavior on the site only, and add a row to the README's link table
+only when a new top-level task needs a starting point.
+
 ## Findings not fixed
 
-These are places where the README, `services.yaml`, `strings.json`, or `quality_scale.yaml`
-disagree with the code. The site follows the code in each case. None of these files was changed.
+These are places where the former README (before it became a landing page), `services.yaml`,
+`strings.json`, or `quality_scale.yaml` disagreed with the code. README line numbers refer to
+commit `c9796e2`. The site follows the code in each case.
 
 1. README line 332: the profile activity row ("Data Usage, Ad Blocks, Threat Blocks, Scans")
    sits after the Content filters prose instead of inside the Profile table, so it renders as a

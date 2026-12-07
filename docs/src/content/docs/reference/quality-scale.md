@@ -36,7 +36,7 @@ The file records 97 percent line coverage for the integration's tests, measured 
 | docs-conditions | exempt | The integration provides no conditions. |
 | docs-high-level-description | done | See the [Introduction](/getting-started/introduction/). |
 | docs-installation-instructions | done | See [Installation](/installation/). |
-| docs-removal-instructions | done | The repository README has a section on removing the integration. |
+| docs-removal-instructions | done | See [Remove the integration](/installation/#remove-the-integration). |
 | docs-triggers | exempt | The integration provides no triggers. |
 | entity-event-setup | done | Entities read from their coordinators. None subscribes to events itself. |
 | entity-unique-id | done | Unique IDs come from the configured network, resource, and entity keys, not from live data. |
@@ -71,11 +71,11 @@ The file records 97 percent line coverage for the integration's tests, measured 
 | discovery-update-info | exempt | No discovery; the integration talks only to the cloud API. |
 | docs-data-update | done | See [Data updates and polling](/configuration/data-updates/). |
 | docs-examples | done | The guides include automation examples. See [Recipes](/guides/recipes/). |
-| docs-known-limitations | done | The repository README lists the known limitations. |
-| docs-supported-devices | done | The repository README describes the supported devices. |
+| docs-known-limitations | done | See [Known limitations](/limitations/). |
+| docs-supported-devices | done | See [Supported devices and features](/getting-started/introduction/#supported-devices-and-features). |
 | docs-supported-functions | done | The entity reference covers the supported functions. See [Entities overview](/reference/entities/overview/). |
 | docs-troubleshooting | done | See [Troubleshooting](/troubleshooting/). |
-| docs-use-cases | done | The repository README describes the use cases. |
+| docs-use-cases | done | See [Use cases](/getting-started/introduction/#use-cases). |
 | dynamic-devices | done | Clients and profiles added after setup get entities without a reload, within the client filter. |
 | entity-category | done | Entities use the diagnostic and config categories. See [Entities overview](/reference/entities/overview/#entity-categories). |
 | entity-device-class | done | Entities set device classes where the API data fits one. |

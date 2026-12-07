@@ -116,7 +116,7 @@ The template checklist asks you to confirm these points:
 - Tests prove the fix or feature works. Put standalone tests in `tests/` and Home Assistant behavior tests in `tests/ha/`.
 - The checks above pass locally.
 - The change works on the minimum Home Assistant version in `hacs.json`.
-- `README.md` and `info.md` are updated where behavior changed. The documentation site lives in `docs/`, as described below.
+- The documentation site in `docs/` is updated where behavior changed, as described below. The site is the single source of user documentation; `README.md` only links to it.
 - You tested the change on a real Home Assistant instance with a real eero network, and you state the Home Assistant version in the pull request.
 
 If your change adds, removes, or renames entities, list them in the pull request. If it changes an entity unique ID, a config flow, an action, or the data that diagnostics export, the template asks you to say so.
