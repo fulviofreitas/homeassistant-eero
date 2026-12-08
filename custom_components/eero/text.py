@@ -9,11 +9,15 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api.client import EeroClient
 from .coordinator import EeroConfigEntry
 from .entity import (
+    KIND_CLIENTS,
     KIND_NETWORK,
     EeroEntity,
     EeroEntityDescription,
+    async_rename_client_device,
+    async_setup_platform_entities,
     build_entities,
 )
 
@@ -47,6 +51,20 @@ TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
 ]
 
 
+# Kept apart from the network's: the network has a nickname property of its
+# own (its nickname label), which must not become an entity. Disabled by
+# default: every client gets one and few are ever renamed from here.
+CLIENT_TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
+    EeroTextEntityDescription(
+        key="nickname",
+        translation_key="nickname",
+        mode=TextMode.TEXT,
+        native_min=1,
+        entity_registry_enabled_default=False,
+    ),
+]
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: EeroConfigEntry,
@@ -60,6 +78,13 @@ async def async_setup_entry(
             EeroTextEntity,
             (KIND_NETWORK,),
         )
+    )
+    async_setup_platform_entities(
+        config_entry,
+        CLIENT_TEXT_DESCRIPTIONS,
+        EeroTextEntity,
+        (KIND_CLIENTS,),
+        async_add_entities,
     )
 
 
@@ -96,9 +121,12 @@ class EeroTextEntity(EeroEntity[EeroTextEntityDescription], TextEntity):
                 return
             await self.async_write(f"async_set_{self.entity_description.key}", value)
             return
+        resource = self.resource
         await self.async_write(
             f"async_set_{self.entity_description.key}",
             value,
             current=self.native_value,
             target=value,
         )
+        if isinstance(resource, EeroClient) and self.entity_description.key == "nickname":
+            async_rename_client_device(self.hass, self.runtime, resource, value)

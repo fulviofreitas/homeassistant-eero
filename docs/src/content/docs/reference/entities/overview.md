@@ -145,8 +145,8 @@ These are the maximum counts for each device type. Each entity's creation condit
 | eero gateway or extender | [eero gateway or extender](/reference/entities/eero/) | 5, plus up to 3 data usage sensors, 2 sensors for each port, and one button for each port action |
 | eero Beacon | [eero Beacon](/reference/entities/beacon/) | 9 base entities (the 5 eero entities and 4 nightlight entities), plus up to 3 data usage sensors, 2 sensors for each port, and one button for each port action |
 | Profile | [Profile](/reference/entities/profile/) | 34: device tracker 1, binary sensor 2, sensor 14, switch 13, time 4 |
-| Client device, wired | [Client device](/reference/entities/client/) | 22: device tracker 1, binary sensor 1, sensor 16, switch 3, select 1 |
-| Client device, wireless | [Client device](/reference/entities/client/) | 23: the wired entities plus Signal Strength |
+| Client device, wired | [Client device](/reference/entities/client/) | 24: device tracker 1, binary sensor 1, sensor 16, switch 3, select 2, text 1 |
+| Client device, wireless | [Client device](/reference/entities/client/) | 25: the wired entities plus Signal Strength |
 | Backup network | [Backup network](/reference/entities/backup-network/) | 2: sensor 1, switch 1 |
 
 The maximum for a client device counts the 12 activity sensors. Those sensors exist only when their metrics are selected for clients.
