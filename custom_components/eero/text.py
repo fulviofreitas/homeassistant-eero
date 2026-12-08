@@ -50,13 +50,15 @@ TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
 
 
 # Kept apart from the network's: the network has a nickname property of its
-# own (its nickname label), which must not become an entity.
+# own (its nickname label), which must not become an entity. Disabled by
+# default: every client gets one and few are ever renamed from here.
 CLIENT_TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
     EeroTextEntityDescription(
         key="nickname",
         translation_key="nickname",
         mode=TextMode.TEXT,
         native_min=1,
+        entity_registry_enabled_default=False,
     ),
 ]
 

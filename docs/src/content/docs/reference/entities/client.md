@@ -80,13 +80,13 @@ Turning on **Blocked** removes the device from the network entirely. The device 
 | Entity | Entity ID | Options | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
 | Profile | `select.home_game_console_wired_profile` | Every profile name on the network | fast | <span class="api-tag api-tag--write">write</span>; created only when at least one profile of the network is selected in the integration | Selecting a profile moves the device to it. There's no "no profile" option, because eero refuses taking a device out of every profile. The state is unknown while the device is in no profile. The integration refuses the change with an error when a profile's device list is unknown. |
-| Device type | `select.home_game_console_wired_device_type` | Every device type that [`eero.set_device_type`](/reference/actions/#eeroset_device_type) accepts, plus the device's current type when it is not one of them | fast | <span class="api-tag api-tag--write">write</span> | The type the eero app shows for the device, which sets its category and icon. Configuration entity. |
+| Device type | `select.home_game_console_wired_device_type` | Every device type that [`eero.set_device_type`](/reference/actions/#eeroset_device_type) accepts, plus the device's current type when it is not one of them | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--disabled">disabled by default</span> | The type the eero app shows for the device, which sets its category and icon. Configuration entity. |
 
 ## Text
 
 | Entity | Entity ID | Attributes | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
-| Nickname | `text.home_game_console_wired_nickname` | none | fast | <span class="api-tag api-tag--write">write</span> | The name the eero app shows for the device. Text mode, minimum length 1. Configuration entity. The Home Assistant device keeps its old name until the integration is reloaded; entity IDs don't change. See [`eero.set_device_nickname`](/reference/actions/#eeroset_device_nickname). |
+| Nickname | `text.home_game_console_wired_nickname` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--disabled">disabled by default</span> | The name the eero app shows for the device. Text mode, minimum length 1. Configuration entity. The Home Assistant device keeps its old name until the integration is reloaded; entity IDs don't change. See [`eero.set_device_nickname`](/reference/actions/#eeroset_device_nickname). |
 
 ## Removing a client device
 

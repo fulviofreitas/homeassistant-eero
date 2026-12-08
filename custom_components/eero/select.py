@@ -55,6 +55,8 @@ SELECT_DESCRIPTIONS: list[EeroSelectEntityDescription] = [
         key="device_type",
         translation_key="device_type",
         options_attr="device_type_options",
+        # Every client gets one and few are ever changed from here.
+        entity_registry_enabled_default=False,
     ),
     EeroSelectEntityDescription(
         key="preferred_update_hour",

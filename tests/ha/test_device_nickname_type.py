@@ -116,6 +116,19 @@ async def call(hass, service: str, **fields) -> None:
     await hass.async_block_till_done()
 
 
+async def enabled(hass, sdk, domain: str, key: str) -> str:
+    """Enable the wired client's entity (disabled by default) and reload."""
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{NETWORK_ID}-{WIRED_ID}-{key}")
+    assert entity_id is not None
+    registry.async_update_entity(entity_id, disabled_by=None)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    sdk.calls.clear()
+    return entity_id
+
+
 @pytest.mark.parametrize("mac", [WIRELESS_MAC, "AA-BB-CC-DD-EE-02", "aabbccddee02"])
 async def test_nickname_by_mac_in_any_notation(hass, sdk, mac) -> None:
     """A device that has no entities yet is still found, by its MAC."""
@@ -244,8 +257,7 @@ async def test_an_api_error_is_reported(hass, sdk) -> None:
 async def test_nickname_text_entity(hass, sdk) -> None:
     """Only configured clients get the entity; the network gets none."""
     registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("text", DOMAIN, f"{NETWORK_ID}-{WIRED_ID}-nickname")
-    assert entity_id is not None
+    entity_id = await enabled(hass, sdk, "text", "nickname")
     assert registry.async_get_entity_id("text", DOMAIN, f"{NETWORK_ID}-nickname") is None
     assert (
         registry.async_get_entity_id("text", DOMAIN, f"{NETWORK_ID}-aabbccddee02-nickname")
@@ -261,10 +273,7 @@ async def test_nickname_text_entity(hass, sdk) -> None:
 
 
 async def test_device_type_select_entity(hass, sdk) -> None:
-    entity_id = er.async_get(hass).async_get_entity_id(
-        "select", DOMAIN, f"{NETWORK_ID}-{WIRED_ID}-device_type"
-    )
-    assert entity_id is not None
+    entity_id = await enabled(hass, sdk, "select", "device_type")
     state = hass.states.get(entity_id)
     assert state.state == "printer"
     assert state.attributes["options"] == list(DEVICE_TYPES)
@@ -274,3 +283,12 @@ async def test_device_type_select_entity(hass, sdk) -> None:
     )
 
     assert writes(sdk) == [("set_device_type", (NETWORK_ID, WIRED_MAC, "hub"))]
+
+
+async def test_the_two_client_entities_are_disabled_by_default(hass, sdk) -> None:
+    """Every client gets them, and few are ever used: they start disabled."""
+    registry = er.async_get(hass)
+    for domain, key in (("text", "nickname"), ("select", "device_type")):
+        entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{NETWORK_ID}-{WIRED_ID}-{key}")
+        assert entity_id is not None
+        assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
