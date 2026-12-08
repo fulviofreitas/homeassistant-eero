@@ -7,13 +7,18 @@ filter lists none), which the actions still reach.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import pytest
+import yaml
 
 from custom_components.eero.api.const import DEVICE_TYPES
 from custom_components.eero.const import (
+    ATTR_DEVICE_TYPE,
     CONF_BACKUP_NETWORKS,
     CONF_EEROS,
     CONF_FILTER_EXCLUDE,
@@ -25,10 +30,17 @@ from custom_components.eero.const import (
     CONF_WIRELESS_CLIENTS,
     CONF_WIRELESS_CLIENTS_FILTER,
     DOMAIN,
+    SERVICE_SET_DEVICE_TYPE,
 )
 from eero.exceptions import EeroAPIException
 
 from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
+
+COMPONENT = Path(__file__).resolve().parents[2] / "custom_components" / DOMAIN
+TRANSLATIONS = [
+    COMPONENT / "strings.json",
+    *sorted((COMPONENT / "translations").glob("*.json")),
+]
 
 WIRED_MAC = "aa:bb:cc:dd:ee:01"
 WIRED_ID = "aabbccddee01"
@@ -292,3 +304,20 @@ async def test_the_two_client_entities_are_disabled_by_default(hass, sdk) -> Non
         entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{NETWORK_ID}-{WIRED_ID}-{key}")
         assert entity_id is not None
         assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+def test_device_type_options_in_services_yaml() -> None:
+    """The action's selector offers exactly the types its schema accepts."""
+    services = yaml.safe_load((COMPONENT / "services.yaml").read_text(encoding="utf-8"))
+    field = services[SERVICE_SET_DEVICE_TYPE]["fields"][ATTR_DEVICE_TYPE]
+
+    assert field["selector"]["select"]["options"] == list(DEVICE_TYPES)
+
+
+@pytest.mark.parametrize("path", TRANSLATIONS, ids=lambda path: path.name)
+def test_device_type_translations(path: Path) -> None:
+    """Every type has a label in the selector and as a select state, and no more."""
+    strings = json.loads(path.read_text(encoding="utf-8"))
+
+    assert set(strings["selector"][ATTR_DEVICE_TYPE]["options"]) == set(DEVICE_TYPES)
+    assert set(strings["entity"]["select"][ATTR_DEVICE_TYPE]["state"]) == set(DEVICE_TYPES)
