@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.5.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.4.1...v2.5.0) (2026-12-08)
+
+
+### Features
+
+* **services:** set a client's nickname and device type ([#60](https://github.com/fulviofreitas/homeassistant-eero/issues/60)) ([e4f6820](https://github.com/fulviofreitas/homeassistant-eero/commit/e4f68204c74fad61110483b79cee54af32e48b83))
+
 ## [2.4.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.4.0...v2.4.1) (2026-12-08)
 
 
