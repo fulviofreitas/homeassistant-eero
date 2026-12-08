@@ -257,7 +257,7 @@ class EeroClient(EeroResource):
         """
         await self.api.call(
             self.api.sdk.devices.set_device_type(
-                self.network.known_id, cast("str", self.mac), value
+                self.network.known_id, self._mac_for_write(), value
             ),
             name=f"/2.2/networks/{self.network.id}/devices/{self.mac}",
         )
@@ -338,6 +338,16 @@ class EeroClient(EeroResource):
         """MAC."""
         return self.data.get("mac")
 
+    def _mac_for_write(self) -> str:
+        """The MAC address a device write is sent to; raises when eero gave none.
+
+        eero names a device by its MAC in these writes: without one, the
+        request would go out with no device in it.
+        """
+        if not self.mac:
+            raise EeroException(f"eero reports no MAC address for {self.name or self.url!r}")
+        return self.mac
+
     @property
     def manufacturer(self) -> str | None:
         """Manufacturer."""
@@ -377,7 +387,7 @@ class EeroClient(EeroResource):
         """
         await self.api.call(
             self.api.sdk.devices.set_device_nickname(
-                self.network.known_id, cast("str", self.mac), value
+                self.network.known_id, self._mac_for_write(), value
             ),
             name=f"/2.3/networks/{self.network.id}/devices",
         )

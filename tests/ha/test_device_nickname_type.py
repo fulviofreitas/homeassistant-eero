@@ -358,6 +358,17 @@ async def test_the_nickname_entity_renames_the_device(hass, sdk) -> None:
     assert _wired_device(hass).name == "TestNetwork Lab printer (Unknown)"
 
 
+@pytest.mark.parametrize("devices", [[{**WIRED, "mac": None}, WIRELESS]])
+async def test_a_client_without_a_mac_is_refused(hass, sdk) -> None:
+    """eero names the device by MAC in these writes: none is sent without one."""
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, "set_device_nickname", ip=WIRED["ip"], nickname="Lab printer")
+
+    assert raised.value.translation_key == "api_error"
+    assert "no MAC address" in raised.value.translation_placeholders["error"]
+    assert writes(sdk) == []
+
+
 def test_device_type_options_in_services_yaml() -> None:
     """The action's selector offers exactly the types its schema accepts."""
     services = yaml.safe_load((COMPONENT / "services.yaml").read_text(encoding="utf-8"))
