@@ -11,6 +11,20 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.4.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.4.0...v2.4.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **select:** move a device between profiles by writing only the profile it joins ([#59](https://github.com/fulviofreitas/homeassistant-eero/issues/59)) ([f418eda](https://github.com/fulviofreitas/homeassistant-eero/commit/f418eda468bf606874d57886b4b261128696071f))
+* **select:** refuse an ambiguous profile name and test the move read-back ([#62](https://github.com/fulviofreitas/homeassistant-eero/issues/62)) ([d51d003](https://github.com/fulviofreitas/homeassistant-eero/commit/d51d003f01c3ee42788046711d9d4d9079003c27))
+
+
+### Documentation
+
+* add documentation site and retire the wiki ([c9796e2](https://github.com/fulviofreitas/homeassistant-eero/commit/c9796e2a94e833d4308715a8fd7b6e953ee4a11c))
+* make the documentation site the single source of user docs ([a1dbc4b](https://github.com/fulviofreitas/homeassistant-eero/commit/a1dbc4b92436821f5d78a4d3ea2f7b78ad48fb0e))
+
 ## [2.4.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.3.4...v2.4.0) (2026-12-04)
 
 
