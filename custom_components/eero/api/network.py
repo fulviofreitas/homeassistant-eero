@@ -47,12 +47,6 @@ type EeroEntityResource = (
 # writes too until eero-api 8.4.3 / 8.5.0 gave them working setters.)
 
 
-#: How often, and how far apart, a write is read back before it counts as
-#: not applied. eero answers 200 to some writes it drops.
-CONFIRM_READS = 3
-CONFIRM_DELAY = 2.0
-
-
 def _ids_with_descriptions(block: Any) -> dict[str, str]:
     """Map each listed entry's bare trailing ID to its description.
 
@@ -1281,9 +1275,8 @@ class EeroNetwork(EeroResource):
     async def async_read_profiles(self) -> list[EeroProfile]:
         """Read every profile of the network now, each with its device list.
 
-        Used to confirm a profile move, and by actions: the fast tier only
-        reads profiles on a network with a profile configured, and a write
-        that replaces a whole device list must start from the current one.
+        Used to confirm a profile move: the fast tier's copy is only as fresh
+        as its last poll, and only read on a network with a profile configured.
         """
         profiles = await self.api.call(
             self.api.sdk.profiles.get_profiles(self.known_id), name=f"{self.url}/profiles"
