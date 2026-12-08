@@ -9,12 +9,14 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api.client import EeroClient
 from .coordinator import EeroConfigEntry
 from .entity import (
     KIND_CLIENTS,
     KIND_NETWORK,
     EeroEntity,
     EeroEntityDescription,
+    async_rename_client_device,
     async_setup_platform_entities,
     build_entities,
 )
@@ -119,9 +121,12 @@ class EeroTextEntity(EeroEntity[EeroTextEntityDescription], TextEntity):
                 return
             await self.async_write(f"async_set_{self.entity_description.key}", value)
             return
+        resource = self.resource
         await self.async_write(
             f"async_set_{self.entity_description.key}",
             value,
             current=self.native_value,
             target=value,
         )
+        if isinstance(resource, EeroClient) and self.entity_description.key == "nickname":
+            async_rename_client_device(self.hass, self.runtime, resource, value)

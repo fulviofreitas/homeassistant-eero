@@ -291,7 +291,7 @@ Sets the name the eero app shows for one device on the network. The integration 
 3. It sends nothing when the device already has the name. Leading and trailing spaces are removed from `nickname` first.
 4. It writes the name and refreshes the fast tier.
 
-`device_id` can be the eero client's own device, or any Home Assistant device that lists the client's MAC address, such as an ESPHome node. A client that already has a device in Home Assistant keeps its old device name there until the integration is reloaded. Its entity IDs don't change.
+`device_id` can be the eero client's own device, or any Home Assistant device that lists the client's MAC address, such as an ESPHome node. When the client has a device of its own in Home Assistant, the action renames that device too, unless you renamed the device in Home Assistant yourself. Its entity IDs don't change.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |

@@ -86,7 +86,7 @@ Turning on **Blocked** removes the device from the network entirely. The device 
 
 | Entity | Entity ID | Attributes | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
-| Nickname | `text.home_game_console_wired_nickname` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--disabled">disabled by default</span> | The name the eero app shows for the device. Text mode, minimum length 1. Configuration entity. The Home Assistant device keeps its old name until the integration is reloaded; entity IDs don't change. See [`eero.set_device_nickname`](/reference/actions/#eeroset_device_nickname). |
+| Nickname | `text.home_game_console_wired_nickname` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--disabled">disabled by default</span> | The name the eero app shows for the device. Text mode, minimum length 1. Configuration entity. A new nickname also renames the Home Assistant device, unless you renamed the device in Home Assistant yourself; entity IDs don't change. See [`eero.set_device_nickname`](/reference/actions/#eeroset_device_nickname). |
 
 ## Removing a client device
 

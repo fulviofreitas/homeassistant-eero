@@ -306,6 +306,58 @@ async def test_the_two_client_entities_are_disabled_by_default(hass, sdk) -> Non
         assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
 
+def _wired_device(hass) -> dr.DeviceEntry:
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, WIRED_ID), entry.entry_id
+    )
+    assert device is not None
+    return device
+
+
+async def test_a_rename_renames_the_device(hass, sdk) -> None:
+    """The name options still apply: network name first, connection type last.
+
+    The fixture's clients report no connection type, hence "(Unknown)".
+    """
+    assert _wired_device(hass).name == "TestNetwork Office printer (Unknown)"
+
+    await call(hass, "set_device_nickname", mac=WIRED_MAC, nickname="Lab printer")
+
+    assert _wired_device(hass).name == "TestNetwork Lab printer (Unknown)"
+
+
+async def test_a_rename_keeps_a_name_set_in_home_assistant(hass, sdk) -> None:
+    device = _wired_device(hass)
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Printer")
+
+    await call(hass, "set_device_nickname", mac=WIRED_MAC, nickname="Lab printer")
+
+    assert writes(sdk) == [("set_device_nickname", (NETWORK_ID, WIRED_MAC, "Lab printer"))]
+    device = _wired_device(hass)
+    assert device.name == "TestNetwork Office printer (Unknown)"
+    assert device.name_by_user == "Printer"
+
+
+async def test_a_failed_rename_keeps_the_device_name(hass, sdk) -> None:
+    sdk.set_route("devices.set_device_nickname", EeroAPIException(500, "boom"))
+
+    with pytest.raises(HomeAssistantError):
+        await call(hass, "set_device_nickname", mac=WIRED_MAC, nickname="Lab printer")
+
+    assert _wired_device(hass).name == "TestNetwork Office printer (Unknown)"
+
+
+async def test_the_nickname_entity_renames_the_device(hass, sdk) -> None:
+    entity_id = await enabled(hass, sdk, "text", "nickname")
+
+    await hass.services.async_call(
+        "text", "set_value", {"entity_id": entity_id, "value": "Lab printer"}, blocking=True
+    )
+
+    assert _wired_device(hass).name == "TestNetwork Lab printer (Unknown)"
+
+
 def test_device_type_options_in_services_yaml() -> None:
     """The action's selector offers exactly the types its schema accepts."""
     services = yaml.safe_load((COMPONENT / "services.yaml").read_text(encoding="utf-8"))

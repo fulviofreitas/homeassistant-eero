@@ -7,6 +7,7 @@ is configured; each handler skips entries that are not loaded.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from functools import partial
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -69,6 +70,7 @@ from .const import (
     TIER_FAST,
 )
 from .coordinator import EeroRuntime
+from .entity import async_rename_client_device
 
 # Names or IDs, each kept as a string: the IDs the targets are compared with
 # are strings, so an ID given as a number (12345, or "12345" read back as
@@ -361,7 +363,10 @@ def _device_matcher(
             translation_placeholders={"device": device_id},
         )
     identifiers = {value for domain, value in device.identifiers if domain == DOMAIN}
-    # A child device (newer Home Assistant releases) lists no connections.
+    # Newer Home Assistant releases can also return a ChildDeviceEntry, which
+    # has no connections: reading them there logs a deprecation warning for
+    # a custom integration (an error from 2027.9), and mypy refuses it. A
+    # child device matches by its identifiers alone.
     macs = (
         {
             _bare_mac(value)
@@ -441,11 +446,13 @@ async def _async_client_action(
     data: dict[str, Any],
     attribute: str,
     method: str,
+    on_success: Callable[[EeroRuntime, EeroClient, str], None] | None = None,
 ) -> None:
     """Set one attribute of the client the action names, then re-read devices.
 
     Read-compare-skip, as eero-api asks for every write: a value that
     already matches is not sent again. Devices are read by the fast tier.
+    on_success runs only after a write that did not fail.
     """
     entry, runtime, client = _find_client(hass, data)
     value = data[attribute]
@@ -455,11 +462,17 @@ async def _async_client_action(
     await failures.run(entry, getattr(client, method)(value))
     await runtime.coordinator(TIER_FAST).async_request_refresh()
     failures.raise_if_any()
+    if on_success is not None:
+        on_success(runtime, client, value)
 
 
 async def _async_set_device_nickname(service: ServiceCall) -> None:
     await _async_client_action(
-        service.hass, dict(service.data), ATTR_NICKNAME, "async_set_nickname"
+        service.hass,
+        dict(service.data),
+        ATTR_NICKNAME,
+        "async_set_nickname",
+        partial(async_rename_client_device, service.hass),
     )
 
 

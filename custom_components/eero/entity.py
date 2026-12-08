@@ -219,6 +219,44 @@ def async_setup_platform_entities[EntityT: "EeroEntity[Any]"](
     )
 
 
+def resource_device_name(
+    runtime: EeroRuntime,
+    network: EeroNetwork | None,
+    resource: EeroEntityResource,
+) -> str | None:
+    """Return the name of a resource's device, with the name options applied."""
+    miscellaneous = runtime.miscellaneous.get(network.known_id if network else "", {})
+    name = resource.name
+    if isinstance(resource, EeroClient) and miscellaneous.get(CONF_SUFFIX_CONNECTION_TYPE):
+        name = resource.name_connection_type
+    if miscellaneous.get(CONF_PREFIX_NETWORK_NAME) and not resource.is_network and network:
+        name = f"{network.name} {name}"
+    return name
+
+
+@callback
+def async_rename_client_device(
+    hass: HomeAssistant, runtime: EeroRuntime, client: EeroClient, nickname: str
+) -> None:
+    """Give a client's device the name its new nickname makes.
+
+    Home Assistant reads device_info only when it registers a device, so a
+    device would otherwise keep its old name until a reload. A name the user
+    gave the device in Home Assistant is kept, and a client that has no
+    device (one the client filter leaves out) is skipped.
+    """
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        (DOMAIN, client.known_id), runtime.entry.entry_id
+    )
+    if device is None or device.name_by_user:
+        return
+    renamed = EeroClient(client.api, client.network, {**client.data, "nickname": nickname})
+    name = resource_device_name(runtime, client.network, renamed)
+    if name and name != device.name:
+        registry.async_update_device(device.id, name=name)
+
+
 def resource_device_info(
     hass: HomeAssistant,
     runtime: EeroRuntime,
@@ -232,8 +270,6 @@ def resource_device_info(
     first created from identifiers alone would have no name, and its
     entities' IDs no device prefix.
     """
-    miscellaneous = runtime.miscellaneous.get(network.known_id if network else "", {})
-    name = resource.name
     model: str | None = None
     if resource.is_network:
         model = MODEL_NETWORK
@@ -245,10 +281,7 @@ def resource_device_info(
         model = MODEL_PROFILE
     elif isinstance(resource, EeroClient):
         model = MODEL_CLIENT_WIRELESS if resource.wireless else MODEL_CLIENT_WIRED
-        if miscellaneous.get(CONF_SUFFIX_CONNECTION_TYPE):
-            name = resource.name_connection_type
-    if miscellaneous.get(CONF_PREFIX_NETWORK_NAME) and not resource.is_network and network:
-        name = f"{network.name} {name}"
+    name = resource_device_name(runtime, network, resource)
 
     entry_type, suggested_area, sw_version, hw_version = None, None, None, None
     if resource.is_backup_network or resource.is_network or resource.is_profile:
