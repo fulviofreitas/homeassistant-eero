@@ -280,8 +280,9 @@ class ProfileStore:
 
     Like eero, a device has one profile: writing a profile's device list
     takes the devices it gains out of every other profile. moves=False
-    leaves them there, to test the clean-up of a device eero did not move.
-    accepts=False drops every write, to test the read-back.
+    leaves them there too, to test the read-back that catches a device
+    left in two profiles. accepts=False drops every write, to test the
+    read-back that catches a write eero answered but did not apply.
     """
 
     def __init__(

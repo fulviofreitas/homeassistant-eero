@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 from eero.exceptions import EeroException
 
+from . import const as api_const
 from .const import DEVICE_CATEGORY_TYPE_MAP
 from .resource import EeroResource
 
@@ -389,14 +390,17 @@ class EeroClient(EeroResource):
         """Move this client into the profile of this name.
 
         Works on the fast tier's profiles, which carry each one's devices.
+        Two profiles can share a name, and the select offers that name once:
+        choosing it is refused rather than guessing which profile was meant.
         """
-        target = next(
-            (profile for profile in self.network.profiles if profile.name == value),
-            None,
-        )
-        if target is None:
+        targets = [profile for profile in self.network.profiles if profile.name == value]
+        if not targets:
             raise EeroException(f"No profile named {value!r} on this network")
-        await self.async_move_to_profile(self.network.profiles, target)
+        if len(targets) > 1:
+            raise EeroException(
+                f"{len(targets)} profiles are named {value!r}; rename one in the eero app"
+            )
+        await self.async_move_to_profile(self.network.profiles, targets[0])
 
     async def async_move_to_profile(
         self, profiles: list[EeroProfile], target: EeroProfile
@@ -465,11 +469,9 @@ class EeroClient(EeroResource):
 
     async def _async_confirm_in(self, target: EeroProfile) -> list[EeroProfile]:
         """Read the profiles back until target holds this client; return them."""
-        from . import network as network_module  # noqa: PLC0415 - import cycle
-
-        for attempt in range(network_module.CONFIRM_READS):
+        for attempt in range(api_const.CONFIRM_READS):
             if attempt:
-                await asyncio.sleep(network_module.CONFIRM_DELAY)
+                await asyncio.sleep(api_const.CONFIRM_DELAY)
             fresh = await self.network.async_read_profiles()
             if any(
                 profile.url == target.url and self._in_profile(profile)

@@ -1,5 +1,10 @@
 """Eero API."""
 
+#: How often, and how far apart, a write is read back before it counts as
+#: not applied. eero answers 200 to some writes it drops.
+CONFIRM_READS = 3
+CONFIRM_DELAY = 2.0
+
 ACTIVITY_ADBLOCK_DAY = "adblock_day"
 ACTIVITY_ADBLOCK_WEEK = "adblock_week"
 ACTIVITY_ADBLOCK_MONTH = "adblock_month"

@@ -209,6 +209,87 @@ async def test_client_profile_assignment_reads_and_moves_between_profiles() -> N
     assert store.profiles[0]["devices"] == []
 
 
+async def _client_in_kids(store: ProfileStore, mac: str) -> tuple[FakeSDK, eero_api.client.EeroClient]:
+    """A fetched client that is in the Kids profile, with profiles served by store."""
+    sdk = FakeSDK(
+        {
+            "networks.get_network": dict(fixture("network")),
+            "devices.get_devices": fixture("devices"),
+            "eeros.get_eeros": [],
+            "profiles.get_profiles": store.get,
+            "profiles.set_profile_devices": store.set,
+        }
+    )
+    hub = build_hub(sdk=sdk)
+    config = eero_api.EeroUpdateConfig(get_devices=True, profiles=["kids", "adults"])
+    fast = await hub.fetch_fast(NETWORK_ID, config)
+    account = hub.assemble(None, {NETWORK_ID: fast}, {}, {})
+    client = next(client for client in account.networks[0].clients if client.mac == mac)
+    sdk.calls.clear()
+    return sdk, client
+
+
+def _kids_and(mac: str, *others: dict) -> list[dict]:
+    return [
+        {
+            "url": f"/2.2/networks/{NETWORK_ID}/profiles/kids",
+            "name": "Kids",
+            "devices": [{"url": f"/2.2/networks/{NETWORK_ID}/devices/{mac}", "mac": mac}],
+        },
+        *others,
+    ]
+
+
+ADULTS = {"url": f"/2.2/networks/{NETWORK_ID}/profiles/adults", "name": "Adults", "devices": []}
+
+
+async def test_profile_move_fails_when_eero_keeps_the_device_in_its_old_profile(
+    monkeypatch,
+) -> None:
+    """The read-back finds the device in both profiles: an error, and no second write."""
+    monkeypatch.setattr(eero_api.const, "CONFIRM_DELAY", 0)
+    mac = "aa:bb:cc:dd:ee:ff"
+    store = ProfileStore(_kids_and(mac, ADULTS), moves=False)
+    sdk, client = await _client_in_kids(store, mac)
+
+    with pytest.raises(eero_api.EeroException, match="kept it in 'Kids' too"):
+        await client.async_set_profile_assignment("Adults")
+
+    # Writing Kids without the device is the write eero refuses: not attempted.
+    assert [call[2][1] for call in sdk.calls if call[1] == "set_profile_devices"] == ["adults"]
+
+
+async def test_profile_move_fails_when_eero_drops_the_write(monkeypatch) -> None:
+    """eero answers the write but never applies it: read back CONFIRM_READS times, then an error."""
+    monkeypatch.setattr(eero_api.const, "CONFIRM_DELAY", 0)
+    mac = "aa:bb:cc:dd:ee:ff"
+    store = ProfileStore(_kids_and(mac, ADULTS), accepts=False)
+    sdk, client = await _client_in_kids(store, mac)
+
+    with pytest.raises(eero_api.EeroException, match="device is not in profile 'Adults'"):
+        await client.async_set_profile_assignment("Adults")
+
+    reads = [call for call in sdk.calls if call[1] == "get_profiles"]
+    assert len(reads) == eero_api.const.CONFIRM_READS
+
+
+async def test_profile_move_refuses_a_name_two_profiles_share() -> None:
+    """The select offers a shared name once; choosing it writes nothing."""
+    mac = "aa:bb:cc:dd:ee:ff"
+    twins = [
+        {**ADULTS, "url": f"/2.2/networks/{NETWORK_ID}/profiles/a1"},
+        {**ADULTS, "url": f"/2.2/networks/{NETWORK_ID}/profiles/a2"},
+    ]
+    store = ProfileStore(_kids_and(mac, *twins))
+    sdk, client = await _client_in_kids(store, mac)
+    assert client.profile_assignment_options == ["Kids", "Adults"]
+
+    with pytest.raises(eero_api.EeroException, match="2 profiles are named 'Adults'"):
+        await client.async_set_profile_assignment("Adults")
+
+    assert sdk.calls == []
+
+
 async def test_client_profile_assignment_is_none_when_no_profiles_configured() -> None:
     """No profile configured on the network -> profiles never fetched -> None, not 'Unassigned'.
 
