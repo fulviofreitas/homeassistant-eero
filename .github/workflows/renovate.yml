@@ -123,7 +123,7 @@ jobs:
 
       - name: ⏳ Wait for PyPI indexing
         if: github.event_name == 'repository_dispatch'
-        uses: fulviofreitas/workflow-arsenal/.github/actions/wait-for-pypi@7fcefdc57681a54229f0ae2c846f13d47e436e19 # v1.0.0
+        uses: fulviofreitas/workflow-arsenal/.github/actions/wait-for-pypi@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
         with:
           # Fixed package name and a validated version: see the comment above.
           package: eero-api
@@ -133,7 +133,7 @@ jobs:
       # 🔄 Run Renovate
       # ========================================================================
       - name: 🔄 Run Renovate
-        uses: fulviofreitas/workflow-arsenal/.github/actions/renovate@7fcefdc57681a54229f0ae2c846f13d47e436e19 # v1.0.0
+        uses: fulviofreitas/workflow-arsenal/.github/actions/renovate@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
         with:
           app-id: ${{ secrets.RENOVATE_APP_ID }}
           app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
