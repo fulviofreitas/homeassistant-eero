@@ -68,7 +68,7 @@ Each activity sensor exists only when you select its metric in the activity metr
 | Allow Internet Backup | `switch.home_game_console_wired_allow_internet_backup` | none | fast / fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--plus">eero Plus</span> | On when the device is not denied secondary WAN access. Turning it on or off sets that access for the device. |
 
 :::caution[Blocking removes the device]
-Turning on **Blocked** removes the device from the network entirely. The device stays blocked until you turn the switch off. Turning on **Paused** stops the device's internet access.
+Turning on **Blocked** removes the device from the network entirely. The device stays blocked until you turn the switch off. Turning on **Paused** stops the device's internet access. To do the same for a device that has no entities, use [`eero.block_device`](/reference/actions/#eeroblock_device) and [`eero.pause_device`](/reference/actions/#eeropause_device); to move any device into a profile, use [`eero.set_device_profile`](/reference/actions/#eeroset_device_profile).
 :::
 
 :::caution[Allow Internet Backup might restart the mesh]

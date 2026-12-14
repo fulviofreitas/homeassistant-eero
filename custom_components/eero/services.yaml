@@ -186,3 +186,93 @@ set_device_type:
             - vacuum
             - washer_dryer
             - watch
+set_device_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids
+      selector:
+        text:
+pause_device:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    paused:
+      required: True
+      example: true
+      selector:
+        boolean:
+block_device:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    blocked:
+      required: True
+      example: true
+      selector:
+        boolean:

@@ -455,3 +455,10 @@ def test_usage_down_and_up_default_to_zero() -> None:
     with_usage = make_client(hub, usage={"down_mbps": 12.5, "up_mbps": 3.5})
     assert with_usage.usage_down == 12.5
     assert with_usage.usage_up == 3.5
+
+
+async def test_async_read_blocked_reads_the_block_list_now() -> None:
+    sdk = FakeSDK({"blacklist.get_blacklist": [{"mac": "AA:BB:CC:DD:EE:FF"}]})
+    hub = build_hub(sdk=sdk)
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:ff").async_read_blocked() is True
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:00").async_read_blocked() is False
