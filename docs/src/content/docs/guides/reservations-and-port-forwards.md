@@ -19,8 +19,6 @@ Each reservation and port forward has an ID. You need the ID to change or delete
 
 For port forwards, do the same with `sensor.home_port_forwards`. Its `forwards` attribute maps each ID to its description, for example `"7654321": Home server`.
 
-To see every field before you change one, read the `reservation_list` and `forward_list` attributes of the same sensors. They list each entry in full, with its ID.
-
 The count sensors show how many reservations and forwards exist. They are diagnostic sensors that read the daily tier.
 
 ## Create a reservation

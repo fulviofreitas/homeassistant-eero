@@ -909,9 +909,6 @@
                 "state_attributes": {
                     "forwards": {
                         "name": "Port forward IDs"
-                    },
-                    "forward_list": {
-                        "name": "Port forwards"
                     }
                 }
             },
@@ -955,9 +952,6 @@
                 "state_attributes": {
                     "reservations": {
                         "name": "Reservation IDs"
-                    },
-                    "reservation_list": {
-                        "name": "Reservations"
                     }
                 }
             },

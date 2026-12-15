@@ -909,9 +909,6 @@
                 "state_attributes": {
                     "forwards": {
                         "name": "IDs dos redirecionamentos"
-                    },
-                    "forward_list": {
-                        "name": "Redirecionamentos de porta"
                     }
                 }
             },
@@ -955,9 +952,6 @@
                 "state_attributes": {
                     "reservations": {
                         "name": "IDs das reservas"
-                    },
-                    "reservation_list": {
-                        "name": "Reservas"
                     }
                 }
             },

@@ -220,3 +220,35 @@ async def test_set_blocked_apps_target_profile_by_name_or_id(
     await call(hass, "set_blocked_apps", target_profile=value)
 
     assert {args[1] for args in written(sdk, "set_blocked_apps")} == profiles
+
+
+async def test_an_update_by_id_succeeds_when_only_one_target_network_has_it(
+    hass, sdk
+) -> None:
+    """An entry's ID belongs to one network: the other network is not an error."""
+    entry = {
+        "url": f"/2.2/networks/{SECOND_ID}/reservations/r1",
+        "ip": "192.0.2.10",
+        "mac": "aa:bb:cc:dd:ee:ff",
+        "description": "Printer",
+        "public_static_ip": False,
+    }
+    # The first network never has it; the second has it, then the change.
+    reads = {NETWORK_ID: [[]], SECOND_ID: [[entry], [{**entry, "description": "Lab"}]]}
+
+    def read(args, kwargs) -> list:
+        answers = reads[args[0]]
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    sdk.set_route("reservations.get_reservations", read)
+    sdk.set_route("reservations.update_reservation", {})
+
+    await hass.services.async_call(
+        DOMAIN,
+        "update_reservation",
+        {"target_network": [NETWORK_ID, SECOND_ID], "reservation": "r1", "description": "Lab"},
+        blocking=True,
+    )
+
+    updates = [args for _d, method, args, _k in sdk.calls if method == "update_reservation"]
+    assert [url for url, _body in updates] == [entry["url"]]

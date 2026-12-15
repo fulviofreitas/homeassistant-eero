@@ -185,14 +185,14 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Creates a port forward on each matching network. If the daily poll shows a forward with the same IP address, client port, gateway port, and protocol, the integration sends nothing for that network. The port fields accept any integer of 0 or greater, with no upper limit, and the integration does not check that the protocol is `tcp` or `udp`.
+Creates a port forward on each matching network. If the daily poll shows a forward with the same IP address, client port, gateway port, and protocol, the integration sends nothing for that network. The port fields accept 1 to 65535, and the integration does not check that the protocol is `tcp` or `udp`.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
 | `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that gets the forward. |
 | `ip` | String | Yes | None | None (plain input) | The internal IP address to forward to. |
-| `client_port` | Integer, 0 or greater | Yes | None | None (plain input) | The internal port to forward to. |
-| `gateway_port` | Integer, 0 or greater | Yes | None | None (plain input) | The external port to forward from. |
+| `client_port` | Integer, 1 to 65535 | Yes | None | None (plain input) | The internal port to forward to. |
+| `gateway_port` | Integer, 1 to 65535 | Yes | None | None (plain input) | The external port to forward from. |
 | `protocol` | String | Yes | None | None (plain input) | The protocol, such as `tcp` or `udp`. |
 | `description` | String | No | Not sent | None (plain input) | A label for the forward. |
 | `enabled` | Boolean | No | `true` | None (plain input) | Whether the forward is active. |
@@ -239,18 +239,18 @@ data:
 
 Changes one DHCP reservation, found by its ID, on each matching network. Fields you leave out keep their value. The integration handles the call in this order:
 
-1. It reads the network's reservations from eero, not from the last daily poll. When no reservation has the ID, nothing is written to that network, and the action fails with the not-found error below once every network has been tried.
+1. It reads the network's reservations from eero, not from the last daily poll. When no reservation has the ID, nothing is written to that network. A network without the ID is not an error while another targeted network has it; when none has it, the action fails with the not-found error below once every network has been tried.
 2. It sends nothing when the reservation already has every value you gave.
 3. It sends the reservation whole: every field it has, with your changes on top. eero-api passes the body through unchanged, and whether eero's update merges or replaces the entry is not documented, so a field you leave out is sent with its current value.
 4. It reads the reservation back, up to three times, two seconds apart. eero can answer a write it does not apply, and eero-api has not confirmed this write against a live network, so the read-back is what shows the change took. If eero still reports the old values, the network fails with `api_error`.
 5. It refreshes the daily tier.
 
-MAC addresses, IP addresses, and protocols are compared and sent in one spelling: a MAC address as lowercase pairs separated by colons, such as `00:00:5e:00:53:01`, a protocol in lowercase, and an IP address as Python's `ipaddress` writes it. A value in another letter case or with other separators therefore counts as the same value.
+MAC addresses, IP addresses, protocols, ports, and on/off fields are compared and sent in one form: a MAC address as lowercase pairs separated by colons, such as `00:00:5e:00:53:01`, a protocol in lowercase, an IP address as Python's `ipaddress` writes it, ports as integers, and `public_static_ip` and `enabled` as booleans. A value in another letter case, with other separators, or stored as text therefore counts as the same value. A MAC address must have exactly 12 hex digits, with `:`, `-` or `.` as separators.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
 | `target_network` | List of strings | Yes | None | Text | Name or ID of each network that holds the reservation. |
-| `reservation` | String | Yes | None | Text | The reservation's ID, from the `reservations` or `reservation_list` attribute of the **Reservations** sensor. |
+| `reservation` | String | Yes | None | Text | The reservation's ID, from the `reservations` attribute of the **Reservations** sensor. |
 | `ip` | String | At least one of `ip`, `mac`, `description`, `public_static_ip` | Unchanged | Text | The new reserved IP address. |
 | `mac` | String | | Unchanged | Text | The new MAC address, in any notation. |
 | `description` | String | | Unchanged | Text | The new label. |
@@ -266,8 +266,9 @@ data:
 
 **Errors:**
 
-- `No DHCP reservation with ID <reservation> on <network>.` when the ID is not found on a targeted network. Another network's `api_error` or `auth_failed` is raised instead, when there is one.
+- `No DHCP reservation with ID <reservation> on <network>.` when the ID is not found on any targeted network. Another network's `api_error` or `auth_failed` is raised instead, when there is one.
 - `api_error` with `eero accepted the reservation update but still reports the old values` when the read-back never shows the change.
+- `api_error` with `eero accepted the reservation update but no longer lists reservation <reservation>` when the reservation is gone on the read-back.
 - `auth_failed`, as for `eero.set_blocked_apps`.
 - A call without any of the four value fields fails validation.
 
@@ -280,10 +281,10 @@ Changes one port forward, found by its ID, in the same way as [`eero.update_rese
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
 | `target_network` | List of strings | Yes | None | Text | Name or ID of each network that holds the forward. |
-| `forward` | String | Yes | None | Text | The forward's ID, from the `forwards` or `forward_list` attribute of the **Port forwards** sensor. |
+| `forward` | String | Yes | None | Text | The forward's ID, from the `forwards` attribute of the **Port forwards** sensor. |
 | `ip` | String | At least one of `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled` | Unchanged | Text | The new internal IP address. |
-| `client_port` | Integer, 0 or greater | | Unchanged | Number, 1 to 65535 | The new internal port. |
-| `gateway_port` | Integer, 0 or greater | | Unchanged | Number, 1 to 65535 | The new external port. |
+| `client_port` | Integer, 1 to 65535 | | Unchanged | Number, 1 to 65535 | The new internal port. |
+| `gateway_port` | Integer, 1 to 65535 | | Unchanged | Number, 1 to 65535 | The new external port. |
 | `protocol` | String | | Unchanged | Text | The new protocol, such as `tcp` or `udp`. |
 | `description` | String | | Unchanged | Text | The new label. |
 | `enabled` | Boolean | | Unchanged | Boolean | Whether the forward is active. |

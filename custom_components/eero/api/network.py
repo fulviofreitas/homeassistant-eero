@@ -77,20 +77,46 @@ RESERVATION_FIELDS = ("description", "ip", "mac", "public_static_ip")
 FORWARD_FIELDS = ("client_port", "description", "enabled", "gateway_port", "ip", "protocol")
 
 
+_MAC_SEPARATORS = str.maketrans("", "", ":-. ")
+_HEX_DIGITS = frozenset("0123456789abcdef")
+_PORT_FIELDS = frozenset({"client_port", "gateway_port"})
+_BOOLEAN_FIELDS = frozenset({"enabled", "public_static_ip"})
+
+
+def canonical_mac(value: str) -> str | None:
+    """A MAC as lowercase, colon-separated pairs, or None when it is not one.
+
+    Only the separators are dropped: anything else that is not a hex digit,
+    or a count other than 12 digits, means it is not a MAC.
+    """
+    digits = value.strip().lower().translate(_MAC_SEPARATORS)
+    if len(digits) != 12 or not set(digits) <= _HEX_DIGITS:
+        return None
+    return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+
+
 def canonical_field(key: str, value: Any) -> Any:
     """A reservation or forward field in one spelling, for sending and comparing.
 
     A MAC as lowercase, colon-separated pairs; a protocol in lowercase; an
-    IP address as ipaddress writes it. Anything that does not parse is kept
-    as it is.
+    IP address as ipaddress writes it; a port as an int; enabled and
+    public_static_ip as bools, so a stored "8080" or "true" matches a sent
+    8080 or True. Anything that does not parse is kept as it is.
     """
+    if key in _PORT_FIELDS:
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value)
+        return value
+    if key in _BOOLEAN_FIELDS:
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        if isinstance(value, int) and not isinstance(value, bool) and value in (0, 1):
+            return bool(value)
+        return value
     if not isinstance(value, str):
         return value
     if key == "mac":
-        digits = "".join(ch for ch in value.lower() if ch in "0123456789abcdef")
-        if len(digits) == 12:
-            return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
-        return value
+        return canonical_mac(value) or value
     if key == "protocol":
         return value.strip().lower()
     if key == "ip":
@@ -114,17 +140,6 @@ def bare_id(url: Any) -> str | None:
     if not isinstance(url, str):
         return None
     return url.rstrip("/").rsplit("/", 1)[-1] or None
-
-
-def _entry_details(block: Any, fields: tuple[str, ...]) -> list[dict[str, Any]]:
-    """Each listed entry as its bare ID plus the given fields."""
-    entries = block.get("data") if isinstance(block, dict) else None
-    details: list[dict[str, Any]] = []
-    for entry in entries or []:
-        if not isinstance(entry, dict) or (entry_id := bare_id(entry.get("url"))) is None:
-            continue
-        details.append({"id": entry_id, **{key: entry.get(key) for key in fields}})
-    return details
 
 
 def _same_dns_servers(current: list[str], target: list[str]) -> bool:
@@ -686,11 +701,6 @@ class EeroNetwork(EeroResource):
             name=f"{self.url}/reservations/{reservation_id}",
         )
 
-    @property
-    def reservation_details(self) -> list[dict[str, Any]]:
-        """Every DHCP reservation: its ID, IP, MAC, description and public static IP."""
-        return _entry_details(self.data.get("reservations"), RESERVATION_FIELDS)
-
     async def async_update_reservation(
         self, reservation_id: str, changes: dict[str, Any]
     ) -> None:
@@ -723,19 +733,22 @@ class EeroNetwork(EeroResource):
     ) -> None:
         """Read-merge-write-confirm one reservation or port forward.
 
-        Raises EntryNotFound, before writing, when no entry has the ID.
+        Raises EntryNotFound, before writing, when no entry has the ID. An
+        entry that is gone when it is read back is a separate error.
         """
         name = f"{self.url}/{kind}s"
 
-        async def read() -> dict[str, Any]:
+        async def read() -> dict[str, Any] | None:
             entries = await self.api.call(reader(), name=name)
             for entry in entries if isinstance(entries, list) else []:
                 if isinstance(entry, dict) and bare_id(entry.get("url")) == entry_id:
                     return entry
-            raise EntryNotFound(f"No {kind} with ID {entry_id} on this network")
+            return None
 
         changes = {key: canonical_field(key, value) for key, value in changes.items()}
         current = await read()
+        if current is None:
+            raise EntryNotFound(f"No {kind} with ID {entry_id} on this network")
         if _same_fields(current, changes):
             return
         body = {key: current[key] for key in fields if current.get(key) is not None}
@@ -745,6 +758,10 @@ class EeroNetwork(EeroResource):
             if attempt:
                 await asyncio.sleep(api_const.CONFIRM_DELAY)
             stored = await read()
+            if stored is None:
+                raise EeroException(
+                    f"eero accepted the {kind} update but no longer lists {kind} {entry_id}"
+                )
             if _same_fields(stored, changes):
                 return
         raise EeroException(
@@ -763,11 +780,6 @@ class EeroNetwork(EeroResource):
     def forward_ids(self) -> dict[str, str]:
         """Port forward ID to description, from the daily-tier forwards read."""
         return _ids_with_descriptions(self.data.get("forwards"))
-
-    @property
-    def forward_details(self) -> list[dict[str, Any]]:
-        """Every port forward: its ID, IP, ports, protocol, description and enabled state."""
-        return _entry_details(self.data.get("forwards"), FORWARD_FIELDS)
 
     async def async_update_port_forward(self, forward_id: str, changes: dict[str, Any]) -> None:
         """Change fields of a port forward; see async_update_reservation."""

@@ -36,7 +36,7 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.profile import EeroProfile
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
-from .api.network import EeroNetwork, EntryNotFound, canonical_field
+from .api.network import EeroNetwork, EntryNotFound, canonical_field, canonical_mac
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED,
@@ -99,6 +99,9 @@ SET_BLOCKED_APPS_SCHEMA = vol.Schema(
 
 _TARGET_NETWORK_REQUIRED = {vol.Required(ATTR_TARGET_NETWORK): _TARGETS}
 
+# A TCP/UDP port, as the services.yaml selector allows.
+_PORT = vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))
+
 CREATE_RESERVATION_SCHEMA = vol.Schema(
     {
         **_TARGET_NETWORK_REQUIRED,
@@ -121,8 +124,8 @@ CREATE_PORT_FORWARD_SCHEMA = vol.Schema(
     {
         **_TARGET_NETWORK_REQUIRED,
         vol.Required(ATTR_IP): cv.string,
-        vol.Required(ATTR_CLIENT_PORT): cv.positive_int,
-        vol.Required(ATTR_GATEWAY_PORT): cv.positive_int,
+        vol.Required(ATTR_CLIENT_PORT): _PORT,
+        vol.Required(ATTR_GATEWAY_PORT): _PORT,
         vol.Required(ATTR_PROTOCOL): cv.string,
         vol.Optional(ATTR_DESCRIPTION): cv.string,
         vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
@@ -206,13 +209,20 @@ def _canonical(key: str) -> Any:
     return vol.All(cv.string, lambda value: canonical_field(key, value))
 
 
+def _mac(value: Any) -> str:
+    """A MAC in any notation, as lowercase colon-separated pairs; anything else is invalid."""
+    if (mac := canonical_mac(cv.string(value))) is None:
+        raise vol.Invalid("expected a MAC address of 12 hex digits")
+    return mac
+
+
 UPDATE_RESERVATION_SCHEMA = vol.All(
     vol.Schema(
         {
             **_TARGET_NETWORK_REQUIRED,
             vol.Required(ATTR_RESERVATION): cv.string,
             vol.Optional(ATTR_IP): _canonical(ATTR_IP),
-            vol.Optional(ATTR_MAC): _canonical(ATTR_MAC),
+            vol.Optional(ATTR_MAC): _mac,
             vol.Optional(ATTR_DESCRIPTION): cv.string,
             vol.Optional(ATTR_PUBLIC_STATIC_IP): cv.boolean,
         }
@@ -226,8 +236,8 @@ UPDATE_PORT_FORWARD_SCHEMA = vol.All(
             **_TARGET_NETWORK_REQUIRED,
             vol.Required(ATTR_FORWARD): cv.string,
             vol.Optional(ATTR_IP): _canonical(ATTR_IP),
-            vol.Optional(ATTR_CLIENT_PORT): cv.positive_int,
-            vol.Optional(ATTR_GATEWAY_PORT): cv.positive_int,
+            vol.Optional(ATTR_CLIENT_PORT): _PORT,
+            vol.Optional(ATTR_GATEWAY_PORT): _PORT,
             vol.Optional(ATTR_PROTOCOL): _canonical(ATTR_PROTOCOL),
             vol.Optional(ATTR_DESCRIPTION): cv.string,
             vol.Optional(ATTR_ENABLED): cv.boolean,
@@ -667,21 +677,27 @@ async def _async_update_entry(
 ) -> None:
     """Update the reservation or forward the action names on each targeted network.
 
-    A network with no entry of that ID is reported as <kind>_not_found once
-    the other networks are done, unless one of them failed otherwise.
+    The ID belongs to one network, so a network without it is not an error
+    while another targeted network has it. Only when none has it is the
+    action reported as <kind>_not_found, once the other networks are done,
+    unless one of them failed otherwise.
     """
     entry_id = service.data[kind]
     changes = {key: service.data[key] for key in fields if key in service.data}
     missing: list[str] = []
+    found = False
 
     async def action(network: EeroNetwork) -> None:
+        nonlocal found
         try:
             await update(network, entry_id, changes)
         except EntryNotFound:
             missing.append(network.name or str(network.id))
+        else:
+            found = True
 
     await _async_network_action(service.hass, service.data[ATTR_TARGET_NETWORK], action)
-    if missing:
+    if missing and not found:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key=f"{kind}_not_found",

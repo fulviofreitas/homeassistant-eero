@@ -1,4 +1,4 @@
-"""eero.update_reservation, eero.update_port_forward and the full reservation and forward lists.
+"""eero.update_reservation and eero.update_port_forward.
 
 One network with one DHCP reservation and one port forward. Each update reads
 the entry fresh and reads it back after the write, so the routes below are
@@ -8,71 +8,16 @@ what eero would answer at the time of the action.
 from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import pytest
+import voluptuous as vol
 
 import custom_components.eero.api.const as eero_api_const
-from custom_components.eero.const import (
-    CONF_BACKUP_NETWORKS,
-    CONF_EEROS,
-    CONF_FILTER_EXCLUDE,
-    CONF_FILTER_INCLUDE,
-    CONF_PROFILES,
-    CONF_RESOURCES,
-    CONF_WIRED_CLIENTS,
-    CONF_WIRED_CLIENTS_FILTER,
-    CONF_WIRELESS_CLIENTS,
-    CONF_WIRELESS_CLIENTS_FILTER,
-    DOMAIN,
-)
+from custom_components.eero.const import DOMAIN
 
 from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
 
 WIRED_MAC = "aa:bb:cc:dd:ee:01"
-WIRED_URL = f"{NETWORK_URL}/devices/aabbccddee01"
-WIRELESS_MAC = "aa:bb:cc:dd:ee:02"
-WIRELESS_URL = f"{NETWORK_URL}/devices/aabbccddee02"
-KIDS_URL = f"{NETWORK_URL}/profiles/111"
-ADULTS_URL = f"{NETWORK_URL}/profiles/222"
-PAUSE_URL = f"{KIDS_URL}/schedules/s1"
-
-WIRED = {
-    "url": WIRED_URL,
-    "mac": WIRED_MAC,
-    "ip": "192.0.2.10",
-    "wireless": False,
-    "nickname": "Office printer",
-    "paused": False,
-}
-WIRELESS = {
-    "url": WIRELESS_URL,
-    "mac": WIRELESS_MAC,
-    "ip": "192.0.2.20",
-    "wireless": True,
-    "nickname": "Tablet",
-    "paused": False,
-}
-
-
-def profiles(kids_devices=None, adults_devices=None) -> list[dict]:
-    kids = {"url": KIDS_URL, "name": "Kids", "paused": False}
-    adults = {"url": ADULTS_URL, "name": "Adults", "paused": False}
-    if kids_devices is not None:
-        kids["devices"] = kids_devices
-    if adults_devices is not None:
-        adults["devices"] = adults_devices
-    return [kids, adults]
-
-
-HOMEWORK = {
-    "url": PAUSE_URL,
-    "name": "Homework",
-    "days": ["Monday", "Tuesday"],
-    "start": "16:00",
-    "end": "18:00",
-    "enabled": True,
-}
 RESERVATION = {
     "url": f"{NETWORK_URL}/reservations/r1",
     "ip": "192.0.2.10",
@@ -101,60 +46,24 @@ async def sdk(hass, sdk_factory):
     sdk = sdk_factory(
         {
             "networks.get_network": network_envelope(
-                resources={
-                    "settings": f"{NETWORK_URL}/settings",
-                    "profiles": f"{NETWORK_URL}/profiles",
-                }
+                resources={"settings": f"{NETWORK_URL}/settings"}
             ),
-            "devices.get_devices": [WIRED, WIRELESS],
-            "profiles.get_profiles": profiles(
-                kids_devices=[{"url": WIRED_URL, "mac": WIRED_MAC}], adults_devices=[]
-            ),
-            "schedule.get_schedules": [HOMEWORK],
-            "blacklist.get_blacklist": [],
+            "devices.get_devices": [],
             "reservations.get_reservations": [RESERVATION],
             "forwards.get_forwards": [FORWARD],
             "dns.get_dns_settings": {
                 "dns": {"mode": "automatic"},
                 "ipv6": {"name_servers": {"mode": "automatic"}},
             },
-            **{
-                write: {}
-                for write in (
-                    "profiles.create_profile",
-                    "profiles.rename_profile",
-                    "profiles.delete_profile",
-                    "devices.pause_device",
-                    "blacklist.add_to_blacklist",
-                    "blacklist.remove_from_blacklist",
-                    "reservations.update_reservation",
-                    "forwards.update_forward",
-                    "schedule.create_schedule",
-                    "schedule.update_schedule",
-                    "schedule.delete_schedule",
-                )
-            },
+            "reservations.update_reservation": {},
+            "forwards.update_forward": {},
         }
     )
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=3,
         minor_version=0,
-        data=entry_data(
-            **{
-                CONF_RESOURCES: {
-                    NETWORK_ID: {
-                        CONF_BACKUP_NETWORKS: [],
-                        CONF_EEROS: [],
-                        CONF_PROFILES: ["111"],
-                        CONF_WIRED_CLIENTS: [],
-                        CONF_WIRED_CLIENTS_FILTER: CONF_FILTER_EXCLUDE,
-                        CONF_WIRELESS_CLIENTS: [],
-                        CONF_WIRELESS_CLIENTS_FILTER: CONF_FILTER_INCLUDE,
-                    }
-                }
-            }
-        ),
+        data=entry_data(),
         options={},
         unique_id="someone@example.com",
     )
@@ -165,20 +74,7 @@ async def sdk(hass, sdk_factory):
     return sdk
 
 
-WRITE_METHODS = {
-    "set_profile_devices",
-    "create_profile",
-    "rename_profile",
-    "delete_profile",
-    "pause_device",
-    "add_to_blacklist",
-    "remove_from_blacklist",
-    "update_reservation",
-    "update_forward",
-    "create_schedule",
-    "update_schedule",
-    "delete_schedule",
-}
+WRITE_METHODS = {"update_reservation", "update_forward"}
 
 
 def writes(sdk) -> list[tuple]:
@@ -192,38 +88,6 @@ def writes(sdk) -> list[tuple]:
 async def call(hass, service: str, **fields) -> None:
     await hass.services.async_call(DOMAIN, service, fields, blocking=True)
     await hass.async_block_till_done()
-
-
-def _sensor_attributes(hass, key: str) -> dict:
-    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{NETWORK_ID}-{key}")
-    assert entity_id is not None, key
-    return dict(hass.states.get(entity_id).attributes)
-
-
-async def test_the_count_sensors_list_every_entry(hass, sdk) -> None:
-    reservations = _sensor_attributes(hass, "reservation_count")
-    assert reservations["reservations"] == {"r1": "Office printer"}
-    assert reservations["reservation_list"] == [
-        {
-            "id": "r1",
-            "description": "Office printer",
-            "ip": "192.0.2.10",
-            "mac": WIRED_MAC,
-            "public_static_ip": False,
-        }
-    ]
-    forwards = _sensor_attributes(hass, "forward_count")
-    assert forwards["forward_list"] == [
-        {
-            "id": "f1",
-            "client_port": 8080,
-            "description": "Home server",
-            "enabled": True,
-            "gateway_port": 8080,
-            "ip": "192.0.2.10",
-            "protocol": "tcp",
-        }
-    ]
 
 
 async def test_update_reservation_sends_every_field_and_confirms(hass, sdk) -> None:
@@ -265,7 +129,7 @@ async def test_an_update_that_does_not_read_back_is_reported(hass, sdk) -> None:
     assert len(writes(sdk)) == 1
     reads = [m for _d, m, _a, _k in sdk.calls if m == "get_reservations"]
     # The read before the write, the confirming reads, then the daily refresh.
-    assert len(reads) >= 1 + eero_api_const.CONFIRM_READS
+    assert len(reads) == 1 + eero_api_const.CONFIRM_READS + 1
 
 
 async def test_an_unchanged_reservation_is_not_written(hass, sdk) -> None:
@@ -359,3 +223,109 @@ async def test_a_stored_value_in_another_spelling_still_confirms(hass, sdk) -> N
     assert len(writes(sdk)) == 1
 
 
+async def test_a_forward_that_does_not_read_back_is_reported(hass, sdk) -> None:
+    with pytest.raises(HomeAssistantError, match="still reports the old values"):
+        await call(
+            hass, "update_port_forward", target_network=NETWORK_ID, forward="f1", enabled=False
+        )
+
+    assert len(writes(sdk)) == 1
+    reads = [m for _d, m, _a, _k in sdk.calls if m == "get_forwards"]
+    assert len(reads) == 1 + eero_api_const.CONFIRM_READS + 1
+
+
+async def test_an_entry_gone_after_the_write_is_not_a_not_found(hass, sdk) -> None:
+    """Only the read before the write means the ID is unknown."""
+    sdk.set_route("reservations.get_reservations", ([RESERVATION], []))
+
+    with pytest.raises(HomeAssistantError, match="no longer lists reservation r1") as raised:
+        await call(
+            hass,
+            "update_reservation",
+            target_network=NETWORK_ID,
+            reservation="r1",
+            description="Lab printer",
+        )
+
+    assert not isinstance(raised.value, ServiceValidationError)
+    assert len(writes(sdk)) == 1
+
+
+@pytest.mark.parametrize(
+    ("service", "fields"),
+    [
+        ("update_reservation", {"reservation": "r1"}),
+        ("update_port_forward", {"forward": "f1"}),
+    ],
+)
+async def test_at_least_one_field_is_required(hass, sdk, service, fields) -> None:
+    with pytest.raises(vol.Invalid):
+        await call(hass, service, target_network=NETWORK_ID, **fields)
+
+    assert writes(sdk) == []
+
+
+@pytest.mark.parametrize("port", [0, 65536, "http"])
+async def test_ports_outside_1_to_65535_are_refused(hass, sdk, port) -> None:
+    with pytest.raises(vol.Invalid):
+        await call(
+            hass, "update_port_forward", target_network=NETWORK_ID, forward="f1", gateway_port=port
+        )
+    with pytest.raises(vol.Invalid):
+        await call(
+            hass,
+            "create_port_forward",
+            target_network=NETWORK_ID,
+            ip="192.0.2.10",
+            client_port=port,
+            gateway_port=8080,
+            protocol="tcp",
+        )
+
+    assert writes(sdk) == []
+
+
+@pytest.mark.parametrize("mac", ["aa:bb:cc:dd:ee:ff:gg", "aa:bb:cc:dd:ee", "aa:bb:cc:dd:ee:fg"])
+async def test_a_mac_needs_exactly_12_hex_digits(hass, sdk, mac) -> None:
+    with pytest.raises(vol.Invalid):
+        await call(
+            hass, "update_reservation", target_network=NETWORK_ID, reservation="r1", mac=mac
+        )
+
+    assert writes(sdk) == []
+
+
+async def test_stored_text_ports_and_booleans_still_confirm(hass, sdk) -> None:
+    """eero may store "8080" and "true": they match the int and bool that were sent."""
+    as_text = {**FORWARD, "client_port": "8080", "enabled": "true"}
+    moved = {**as_text, "client_port": "8081", "enabled": "false"}
+    sdk.set_route("forwards.get_forwards", ([as_text], [moved]))
+
+    await call(
+        hass,
+        "update_port_forward",
+        target_network=NETWORK_ID,
+        forward="f1",
+        client_port=8081,
+        enabled=False,
+    )
+
+    ((_method, (_url, body), _kwargs),) = writes(sdk)
+    assert body["client_port"] == 8081
+    assert body["enabled"] is False
+
+
+async def test_stored_text_values_equal_to_the_change_are_not_written(hass, sdk) -> None:
+    as_text = {**FORWARD, "gateway_port": "8080", "enabled": "true"}
+    sdk.set_route("forwards.get_forwards", [as_text])
+
+    await call(
+        hass,
+        "update_port_forward",
+        target_network=NETWORK_ID,
+        forward="f1",
+        gateway_port=8080,
+        enabled=True,
+    )
+
+    assert writes(sdk) == []
