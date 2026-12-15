@@ -34,6 +34,7 @@ from homeassistant.helpers import (
 
 from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
+from .api.profile import EeroProfile
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork
 from .const import (
@@ -509,42 +510,37 @@ async def _async_set_device_type(service: ServiceCall) -> None:
     )
 
 
-def _match_one[T](
-    items: list[T],
-    reference: str,
-    id_of: Callable[[T], str | None],
-    name_of: Callable[[T], str | None],
-    kind: str,
-    placeholders: dict[str, str],
-) -> T:
-    """The one item whose ID is reference, else whose name is (in any case).
+def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
+    """The one profile whose ID is reference, else whose name is (in any case).
 
-    Raises <kind>_not_found or <kind>_ambiguous: two profiles may share a
+    Raises profile_not_found or profile_ambiguous: two profiles may share a
     name, and an action must never guess.
     """
-    found = [item for item in items if id_of(item) == reference]
+    found = [profile for profile in profiles if profile.id == reference]
     if not found:
         wanted = reference.strip().lower()
-        found = [item for item in items if (name_of(item) or "").strip().lower() == wanted]
+        found = [
+            profile for profile in profiles if (profile.name or "").strip().lower() == wanted
+        ]
     if not found:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key=f"{kind}_not_found",
-            translation_placeholders=placeholders,
+            translation_key="profile_not_found",
+            translation_placeholders={"profile": reference},
         )
     if len(found) > 1:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key=f"{kind}_ambiguous",
-            translation_placeholders={**placeholders, "count": str(len(found))},
+            translation_key="profile_ambiguous",
+            translation_placeholders={"profile": reference, "count": str(len(found))},
         )
     return found[0]
 
 
-async def _async_mapped[T](hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[T]) -> T:
+async def _async_mapped(hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[Any]) -> Any:
     """Await a read or write, as an action error on failure."""
     failures = _ActionFailures(hass)
-    result: list[T] = []
+    result: list[Any] = []
 
     async def keep() -> None:
         result.append(await request)
@@ -574,14 +570,9 @@ async def _async_set_device_profile(service: ServiceCall) -> None:
             translation_domain=DOMAIN,
             translation_key="no_profile_unsupported",
         )
-    target = _match_one(
-        profiles,
-        reference,
-        lambda profile: profile.id,
-        lambda profile: profile.name,
-        "profile",
-        {"profile": reference},
-    )
+    target = _match_profile(profiles, reference)
+    if client.only_in(profiles, target):
+        return
     failures = _ActionFailures(hass)
     await failures.run(entry, client.async_move_to_profile(profiles, target))
     await runtime.coordinator(TIER_FAST).async_request_refresh()
@@ -597,21 +588,23 @@ async def _async_pause_device(service: ServiceCall) -> None:
 async def _async_block_device(service: ServiceCall) -> None:
     """Block or unblock the device the action names.
 
-    The block list is read by the daily tier. When that has not read it yet
-    (no client is tracked on the network), it is read now, rather than send
-    a write that may change nothing, or an unblock eero answers with 404.
+    The block list is read from eero first, every time: the daily tier's
+    copy can be up to a day old (or missing when no client is tracked), and
+    its refresh is debounced, so a decision made from it can skip a write
+    that was needed and still report success. Blocking changes the device
+    list as well as the block list, so both tiers are refreshed, as the
+    Blocked switch does.
     """
     hass = service.hass
     data = dict(service.data)
     entry, runtime, client = _find_client(hass, data)
-    blocked = client.blocked
-    if blocked is None:
-        blocked = await _async_mapped(hass, entry, client.async_read_blocked())
+    blocked = await _async_mapped(hass, entry, client.async_read_blocked())
     if blocked == data[ATTR_BLOCKED]:
         return
     failures = _ActionFailures(hass)
     await failures.run(entry, client.async_set_blocked(data[ATTR_BLOCKED]))
-    await runtime.coordinator(TIER_DAILY).async_request_refresh()
+    for tier in (TIER_FAST, TIER_DAILY):
+        await runtime.coordinator(tier).async_request_refresh()
     failures.raise_if_any()
 
 

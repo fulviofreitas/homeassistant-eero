@@ -1141,7 +1141,7 @@
             "message": "No eero profile matches {profile}."
         },
         "profile_ambiguous": {
-            "message": "{count} eero profiles match {profile}; give the profile's ID or a target network."
+            "message": "{count} eero profiles are named {profile}; give the profile's ID, or rename one in the eero app."
         }
     },
     "issues": {

@@ -140,8 +140,13 @@ class EeroClient(EeroResource):
         return self._listed(network.data["blacklist"].get("data", []))
 
     def _listed(self, entries: Any) -> bool:
-        """Whether this client's MAC is among the block list's entries."""
-        mac = (self.mac or "").replace(":", "").lower()
+        """Whether this client's MAC is among the block list's entries.
+
+        A client without a MAC cannot be matched, so it is never listed.
+        """
+        if not self.mac:
+            return False
+        mac = self.mac.replace(":", "").lower()
         for entry in entries if isinstance(entries, list) else []:
             if not isinstance(entry, dict):
                 continue
@@ -153,8 +158,8 @@ class EeroClient(EeroResource):
     async def async_read_blocked(self) -> bool:
         """Read the network's block list now; whether this client is on it.
 
-        For an action deciding whether to write, when the daily tier has not
-        read the block list (or does not read it at all).
+        For an action deciding whether to write: the daily tier's copy can
+        be up to a day old, or missing when the tier does not read it.
         """
         entries = await self.api.call(
             self.api.sdk.blacklist.get_blacklist(self.network.known_id),
@@ -166,12 +171,12 @@ class EeroClient(EeroResource):
         """Add or remove this client from the network's block list."""
         if value:
             await self.api.call(
-                self.api.sdk.blacklist.add_to_blacklist(self.network.known_id, cast("str", self.mac)),
+                self.api.sdk.blacklist.add_to_blacklist(self.network.known_id, self._mac_for_write()),
                 name=f"/2.2/networks/{self.network.id}/blacklist",
             )
         else:
             await self.api.call(
-                self.api.sdk.blacklist.remove_from_blacklist(self.network.known_id, cast("str", self.mac)),
+                self.api.sdk.blacklist.remove_from_blacklist(self.network.known_id, self._mac_for_write()),
                 name=f"/2.2/networks/{self.network.id}/blacklist",
             )
 
@@ -419,7 +424,7 @@ class EeroClient(EeroResource):
         """Pause or resume the client."""
         await self.api.call(
             self.api.sdk.devices.pause_device(
-                self.network.known_id, cast("str", self.mac), value
+                self.network.known_id, self._mac_for_write(), value
             ),
             name=f"/2.3/networks/{self.network.id}/devices",
         )
@@ -503,6 +508,14 @@ class EeroClient(EeroResource):
                 f"eero added the device to profile {target.name!r} but kept it in "
                 f"{', '.join(repr(name) for name in left)} too"
             )
+
+    def only_in(self, profiles: list[EeroProfile], target: EeroProfile) -> bool:
+        """Whether this client is in target and in no other of profiles.
+
+        The case async_move_to_profile sends nothing for.
+        """
+        holding = [profile.url for profile in profiles if self._in_profile(profile)]
+        return holding == [target.url]
 
     def _in_profile(self, profile: EeroProfile) -> bool:
         """Whether profile's device list holds this client."""

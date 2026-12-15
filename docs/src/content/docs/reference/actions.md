@@ -15,7 +15,7 @@ These rules apply to all 11 actions, except where the sections for the five devi
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. The other six actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. `eero.block_device` refreshes both tiers. The other five actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -342,7 +342,7 @@ Moves one device into a profile. The device is found as for [`eero.set_device_ni
 
 1. It reads the network's profiles from eero, with their device lists. A profile is changed by sending its whole device list, so the action fails without writing when the profiles cannot be read.
 2. It finds the profile by its ID, or else by its name, without regard to case. When no profile matches, or more than one has the name, it fails without writing.
-3. It sends nothing when the device is already in that profile, and in no other.
+3. It sends nothing, and does not refresh, when the device is already in that profile, and in no other.
 4. It writes only the profile the device joins. A device has one profile, so eero takes it out of the old one, as with the device's **Profile** select.
 5. It reads the profiles back, up to three times, two seconds apart, and fails if the device is not in the new profile, or is still in the old one.
 6. It refreshes the fast tier.
@@ -365,7 +365,7 @@ data:
 
 - `eero does not let a device be taken out of every profile from Home Assistant. Move it into another profile instead.` for `none`, `unassigned`, an empty value, or `null`.
 - `No eero profile matches <profile>.` when no profile matches.
-- `<count> eero profiles match <profile>; give the profile's ID or a target network.` when more than one profile has the name.
+- `<count> eero profiles are named <profile>; give the profile's ID, or rename one in the eero app.` when more than one profile has the name.
 - `api_error` when eero does not apply the move.
 
 ## `eero.pause_device`
@@ -390,7 +390,7 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Blocks one device from the network, or unblocks it, like the device's **Blocked** switch. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors. Nothing is sent when the block list already shows the state you asked for. The integration uses the block list from the daily tier, or, when the daily tier has not read it, for example because no client is tracked on the network, reads it from eero first. The action refreshes the daily tier.
+Blocks one device from the network, or unblocks it, like the device's **Blocked** switch. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors. The integration reads the block list from eero first, every time, rather than use the daily tier's copy, which can be up to a day old. Nothing is sent when the block list already shows the state you asked for. After a change the action refreshes the fast and daily tiers, as the **Blocked** switch does, since blocking changes the device list too. A blocked device stays in eero's device list, so it can be unblocked with this action.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -418,6 +418,6 @@ data:
 | `eero.set_device_type` | `device_type`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the type matches | No |
 | `eero.set_device_profile` | `profile`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the device is already in the profile | No |
 | `eero.pause_device` | `paused`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the state matches | No |
-| `eero.block_device` | `blocked`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Daily | Yes, when the block list matches | No |
+| `eero.block_device` | `blocked`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast and daily | Yes, when the block list read from eero matches | No |
 
 The integration does not confirm whether reservation or port forward writes restart the mesh, so those actions carry only the write tag.

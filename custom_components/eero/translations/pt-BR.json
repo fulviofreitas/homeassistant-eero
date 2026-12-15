@@ -1141,7 +1141,7 @@
             "message": "Nenhum perfil eero corresponde a {profile}."
         },
         "profile_ambiguous": {
-            "message": "{count} perfis eero correspondem a {profile}; informe o ID do perfil ou uma rede de destino."
+            "message": "{count} perfis eero se chamam {profile}; informe o ID do perfil ou renomeie um deles no app eero."
         }
     },
     "issues": {

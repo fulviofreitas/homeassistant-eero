@@ -462,3 +462,10 @@ async def test_async_read_blocked_reads_the_block_list_now() -> None:
     hub = build_hub(sdk=sdk)
     assert await make_client(hub, mac="aa:bb:cc:dd:ee:ff").async_read_blocked() is True
     assert await make_client(hub, mac="aa:bb:cc:dd:ee:00").async_read_blocked() is False
+
+
+async def test_a_client_without_a_mac_is_never_on_the_block_list() -> None:
+    """An entry with no MAC must not match a client with no MAC."""
+    sdk = FakeSDK({"blacklist.get_blacklist": [{"url": "/2.2/networks/1/blacklist/x"}]})
+    hub = build_hub(sdk=sdk)
+    assert await make_client(hub, mac=None).async_read_blocked() is False

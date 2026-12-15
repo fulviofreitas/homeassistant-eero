@@ -260,7 +260,8 @@ async def test_no_profile_is_refused_with_the_reason(hass, sdk, profile) -> None
 
     No other way to clear a device's profile has been seen working live, so
     the action says so instead of sending a write eero answers with
-    error.form.errors, and reads nothing either.
+    error.form.errors. The profiles are still read first, since a profile
+    actually named "none" or "unassigned" is that profile.
     """
     with pytest.raises(ServiceValidationError) as raised:
         await call(hass, "set_device_profile", mac=WIRED_MAC, profile=profile)
@@ -269,10 +270,12 @@ async def test_no_profile_is_refused_with_the_reason(hass, sdk, profile) -> None
     assert writes(sdk) == []
 
 
-async def test_already_in_the_profile_writes_nothing(hass, sdk) -> None:
+async def test_already_in_the_profile_writes_and_refreshes_nothing(hass, sdk) -> None:
     await call(hass, "set_device_profile", mac=WIRED_MAC, profile="Kids")
 
     assert writes(sdk) == []
+    # Only the action's own profile read: no fast-tier refresh.
+    assert [m for _d, m, _a, _k in sdk.calls] == ["get_profiles"]
 
 
 async def test_a_profile_list_that_cannot_be_read_is_not_rewritten(hass, sdk) -> None:
@@ -319,10 +322,27 @@ async def test_two_profiles_of_one_name_are_refused(hass, sdk) -> None:
 
 
 async def test_pause_and_resume_any_device(hass, sdk) -> None:
+    """eero's device list reflects each pause, as the fast refresh reads it."""
+    paused: dict[str, bool] = {}
+
+    def devices(args, kwargs) -> list[dict]:
+        return [WIRED, {**WIRELESS, "paused": paused.get(WIRELESS_MAC, False)}]
+
+    def pause(args, kwargs) -> dict:
+        paused[args[1]] = args[2]
+        return {}
+
+    sdk.set_route("devices.get_devices", devices)
+    sdk.set_route("devices.pause_device", pause)
+
+    await call(hass, "pause_device", mac=WIRELESS_MAC, paused=True)
     await call(hass, "pause_device", mac=WIRELESS_MAC, paused=True)
     await call(hass, "pause_device", mac=WIRELESS_MAC, paused=False)
 
-    assert writes(sdk) == [("pause_device", (NETWORK_ID, WIRELESS_MAC, True), {})]
+    assert writes(sdk) == [
+        ("pause_device", (NETWORK_ID, WIRELESS_MAC, True), {}),
+        ("pause_device", (NETWORK_ID, WIRELESS_MAC, False), {}),
+    ]
 
 
 async def test_block_and_unblock_any_device(hass, sdk) -> None:
@@ -384,3 +404,72 @@ async def test_block_device_reads_the_block_list_when_the_daily_tier_has_not(
     assert writes(sdk) == [("remove_from_blacklist", (NETWORK_ID, WIRELESS_MAC), {})]
 
 
+def blacklist_store(sdk, macs: set[str]) -> None:
+    """eero's block list: each add or remove changes what the next read returns."""
+
+    def read(args, kwargs) -> list[dict]:
+        return [{"mac": mac} for mac in sorted(macs)]
+
+    def add(args, kwargs) -> dict:
+        macs.add(args[1])
+        return {}
+
+    def remove(args, kwargs) -> dict:
+        macs.discard(args[1])
+        return {}
+
+    sdk.set_route("blacklist.get_blacklist", read)
+    sdk.set_route("blacklist.add_to_blacklist", add)
+    sdk.set_route("blacklist.remove_from_blacklist", remove)
+
+
+async def test_block_unblock_block_in_quick_succession(hass, sdk) -> None:
+    """Each call reads the block list fresh: a debounced refresh cannot make it skip."""
+    blacklist_store(sdk, set())
+
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=True)
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=False)
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=True)
+
+    assert writes(sdk) == [
+        ("add_to_blacklist", (NETWORK_ID, WIRELESS_MAC), {}),
+        ("remove_from_blacklist", (NETWORK_ID, WIRELESS_MAC), {}),
+        ("add_to_blacklist", (NETWORK_ID, WIRELESS_MAC), {}),
+    ]
+
+
+async def test_a_block_made_in_the_eero_app_is_undone(hass, sdk) -> None:
+    """The daily tier still shows it unblocked; eero says blocked."""
+    blacklist_store(sdk, {WIRELESS_MAC})
+
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=False)
+
+    assert writes(sdk) == [("remove_from_blacklist", (NETWORK_ID, WIRELESS_MAC), {})]
+
+
+async def test_a_block_refreshes_the_device_list_too(hass, sdk) -> None:
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=True)
+
+    read_after_write = [m for _d, m, _a, _k in sdk.calls][
+        [m for _d, m, _a, _k in sdk.calls].index("add_to_blacklist") + 1 :
+    ]
+    assert "get_devices" in read_after_write
+    assert "get_blacklist" in read_after_write
+
+
+@pytest.mark.parametrize(
+    ("service", "fields"),
+    [("block_device", {"blocked": True}), ("pause_device", {"paused": True})],
+)
+async def test_a_device_without_a_mac_is_not_written(hass, sdk, service, fields) -> None:
+    """Found by IP, but eero gave no MAC: the write would name no device."""
+    no_mac = {key: value for key, value in WIRELESS.items() if key != "mac"}
+    sdk.set_route("devices.get_devices", [WIRED, no_mac])
+    await hass.config_entries.async_reload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
+    await hass.async_block_till_done()
+    sdk.calls.clear()
+
+    with pytest.raises(HomeAssistantError):
+        await call(hass, service, ip="192.0.2.20", **fields)
+
+    assert writes(sdk) == []
