@@ -627,48 +627,31 @@ async def _async_set_device_type(service: ServiceCall) -> None:
     )
 
 
-def _match_one[T](
-    items: list[T],
-    reference: str,
-    id_of: Callable[[T], str | None],
-    name_of: Callable[[T], str | None],
-    kind: str,
-    placeholders: dict[str, str],
-) -> T:
-    """The one item whose ID is reference, else whose name is (in any case).
+def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
+    """The one profile whose ID is reference, else whose name is (in any case).
 
-    Raises <kind>_not_found or <kind>_ambiguous: two profiles, or two
-    pauses, may share a name, and an action must never guess.
+    Raises profile_not_found or profile_ambiguous: two profiles may share a
+    name, and an action must never guess.
     """
-    found = [item for item in items if id_of(item) == reference]
+    found = [profile for profile in profiles if profile.id == reference]
     if not found:
         wanted = reference.strip().lower()
-        found = [item for item in items if (name_of(item) or "").strip().lower() == wanted]
+        found = [
+            profile for profile in profiles if (profile.name or "").strip().lower() == wanted
+        ]
     if not found:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key=f"{kind}_not_found",
-            translation_placeholders=placeholders,
+            translation_key="profile_not_found",
+            translation_placeholders={"profile": reference},
         )
     if len(found) > 1:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key=f"{kind}_ambiguous",
-            translation_placeholders={**placeholders, "count": str(len(found))},
+            translation_key="profile_ambiguous",
+            translation_placeholders={"profile": reference, "count": str(len(found))},
         )
     return found[0]
-
-
-def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
-    """The one profile whose ID is reference, else whose name is (in any case)."""
-    return _match_one(
-        profiles,
-        reference,
-        lambda profile: profile.id,
-        lambda profile: profile.name,
-        "profile",
-        {"profile": reference},
-    )
 
 
 async def _async_mapped(hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[Any]) -> Any:
@@ -826,32 +809,41 @@ async def _async_find_profile(
 
             await failures.run(entry, read())
     try:
-        return _match_one(
-            candidates,
-            reference,
-            lambda item: item[2].id,
-            lambda item: item[2].name,
-            "profile",
-            {"profile": reference},
-        )
+        profile = _match_profile([item[2] for item in candidates], reference)
     except ServiceValidationError as error:
         if error.translation_key == "profile_not_found":
             failures.raise_if_any()
         raise
+    return next(item for item in candidates if item[2] is profile)
 
 
 async def _async_find_schedule(
     hass: HomeAssistant, entry: ConfigEntry, profile: EeroProfile, reference: str
 ) -> dict[str, Any]:
     """Read the profile's pauses now; return the one with this ID or name."""
-    return _match_one(
-        await _async_mapped(hass, entry, profile.async_read_schedules()),
-        reference,
-        pause_id,
-        lambda pause: pause.get("name"),
-        "schedule",
-        {"schedule": reference, "profile": profile.name or str(profile.id)},
+    pauses: list[dict[str, Any]] = await _async_mapped(
+        hass, entry, profile.async_read_schedules()
     )
+    placeholders = {"schedule": reference, "profile": profile.name or str(profile.id)}
+    found = [pause for pause in pauses if pause_id(pause) == reference]
+    if not found:
+        wanted = reference.strip().lower()
+        found = [
+            pause for pause in pauses if (pause.get("name") or "").strip().lower() == wanted
+        ]
+    if not found:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_not_found",
+            translation_placeholders=placeholders,
+        )
+    if len(found) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_ambiguous",
+            translation_placeholders={**placeholders, "count": str(len(found))},
+        )
+    return found[0]
 
 
 async def _async_create_schedule(service: ServiceCall) -> None:
