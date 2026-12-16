@@ -1380,6 +1380,15 @@
         },
         "profile_configured": {
             "message": "The profile {profile} is configured in the integration's options. Remove it there first, then delete it."
+        },
+        "schedule_same_start_end": {
+            "message": "A scheduled pause can't start and end at the same time ({time})."
+        },
+        "schedule_bedtime": {
+            "message": "This pause is the Bedtime of the profile {profile}. Turn it off with the profile's Bedtime switch instead of deleting it."
+        },
+        "profile_name_taken": {
+            "message": "Another eero profile on this network is already named {name}."
         }
     },
     "issues": {

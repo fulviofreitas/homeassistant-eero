@@ -479,13 +479,13 @@ The six actions below act on one profile, found by its name or its ID, except `e
 - **Unreadable networks.** A network whose profiles cannot be read does not stop the search on the others. Its error is raised only when no profile matched.
 - **Refresh.** The three scheduled pause actions refresh the daily tier, where scheduled pauses are read. The three profile actions refresh the fast tier.
 
-A scheduled pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the profile's Bedtime entities show and change.
+A scheduled pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the profile's Bedtime entities show and change. `eero.update_schedule` can change it too, but `eero.delete_schedule` refuses it: turn it off with the profile's **Bedtime** switch instead.
 
 ## `eero.create_schedule`
 
 <span class="api-tag api-tag--write">write</span>
 
-Adds a scheduled pause to a profile: every device in the profile loses internet access on the given days between `start` and `end`. The integration reads the profile's pauses first, and sends nothing when one already has the same name, days, and times. The name is compared without regard to case, and the days in any order.
+Adds a scheduled pause to a profile: every device in the profile loses internet access on the given days between `start` and `end`. The integration reads the profile's pauses first. When one already has the same name, days, and times, it sends nothing, or, if that pause's enabled state differs from `enabled`, changes only that. The name is compared without regard to case, and the days in any order. A day given twice counts once.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -511,6 +511,7 @@ data:
 
 - `No eero profile matches <profile>.` when no profile matches.
 - `<count> eero profiles are named <profile>; give the profile's ID, or rename one in the eero app.` when more than one profile matches.
+- `A scheduled pause can't start and end at the same time (<time>).` when `start` and `end` are equal.
 - `auth_failed` and `api_error`, as for `eero.set_blocked_apps`.
 
 ## `eero.update_schedule`
@@ -539,11 +540,13 @@ data:
 - `The profile <profile> has no scheduled pause <schedule>.` when no pause matches.
 - `<count> scheduled pauses of the profile <profile> match <schedule>; give the pause's ID.` when more than one pause has the name.
 
+The start-and-end check applies to the pause as it would be after the change.
+
 ## `eero.delete_schedule`
 
 <span class="api-tag api-tag--write">write</span>
 
-Deletes a scheduled pause, found as for `eero.update_schedule`, with the same errors.
+Deletes a scheduled pause, found as for `eero.update_schedule`, with the same errors. A profile's Bedtime pause is refused with `This pause is the Bedtime of the profile <profile>. Turn it off with the profile's Bedtime switch instead of deleting it.`
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -582,7 +585,7 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Renames a profile. Nothing is sent when the profile already has the name. The profile's entities keep their entity IDs; its device name in Home Assistant follows after the integration reloads.
+Renames a profile. Nothing is sent when the profile already has the name. A name another profile on the network already has, in any case, is refused, so that profiles can still be told apart by name. The profile's entities keep their entity IDs; its device name in Home Assistant follows after the integration reloads.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -597,7 +600,7 @@ data:
   name: Teens
 ```
 
-**Errors:** the profile errors of `eero.create_schedule`.
+**Errors:** the profile errors of `eero.create_schedule`, and `Another eero profile on this network is already named <name>.`
 
 ## `eero.delete_profile`
 

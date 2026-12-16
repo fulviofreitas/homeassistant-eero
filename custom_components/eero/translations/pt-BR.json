@@ -1380,6 +1380,15 @@
         },
         "profile_configured": {
             "message": "O perfil {profile} está configurado nas opções da integração. Remova-o de lá primeiro e depois exclua-o."
+        },
+        "schedule_same_start_end": {
+            "message": "Uma pausa agendada não pode começar e terminar no mesmo horário ({time})."
+        },
+        "schedule_bedtime": {
+            "message": "Esta pausa é o horário de dormir do perfil {profile}. Desative-a com o interruptor Hora de dormir do perfil em vez de excluí-la."
+        },
+        "profile_name_taken": {
+            "message": "Outro perfil eero nesta rede já se chama {name}."
         }
     },
     "issues": {

@@ -414,3 +414,89 @@ async def test_with_no_match_the_unreadable_network_is_reported(hass, sdk_factor
     assert raised.value.translation_key == "api_error"
     assert "profiles unreadable" in str(raised.value.translation_placeholders)
     assert writes(sdk) == []
+
+
+async def test_a_pause_that_starts_when_it_ends_is_refused(hass, sdk) -> None:
+    """start == end is no pause; refused on create and on update."""
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(
+            hass,
+            "create_schedule",
+            profile="Kids",
+            name="Nothing",
+            days=["monday"],
+            start="16:00",
+            end="16:00",
+        )
+    assert raised.value.translation_key == "schedule_same_start_end"
+
+    # Homework ends at 18:00: moving its start there would leave no pause.
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "update_schedule", profile="Kids", schedule="Homework", start="18:00")
+    assert raised.value.translation_key == "schedule_same_start_end"
+    assert writes(sdk) == []
+
+
+async def test_a_day_given_twice_is_sent_once(hass, sdk) -> None:
+    await call(
+        hass,
+        "create_schedule",
+        profile="Kids",
+        name="Chores",
+        days=["monday", "Monday", "tuesday"],
+        start="10:00",
+        end="11:00",
+    )
+
+    assert writes(sdk)[0][2]["days"] == ["Monday", "Tuesday"]
+
+
+async def test_create_over_an_identical_pause_sets_its_enabled_state(hass, sdk) -> None:
+    """The same pause, asked for disabled, is disabled rather than left as is."""
+    await call(
+        hass,
+        "create_schedule",
+        profile="Kids",
+        name="Homework",
+        days=["monday", "tuesday"],
+        start="16:00",
+        end="18:00",
+        enabled=False,
+    )
+
+    assert writes(sdk) == [("update_schedule", (HOMEWORK,), {"enabled": False})]
+
+
+@pytest.mark.parametrize(
+    "days", [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], ["Saturday", "Sunday"]]
+)
+async def test_the_bedtime_pause_is_not_deleted(hass, sdk, days) -> None:
+    """Bedtime belongs to the profile's Bedtime entities; turn it off there."""
+    bedtime = {**HOMEWORK, "url": f"{KIDS_URL}/schedules/s9", "name": "Bedtime", "days": days}
+    sdk.set_route("schedule.get_schedules", [HOMEWORK, bedtime])
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "delete_schedule", profile="Kids", schedule="bedtime")
+
+    assert raised.value.translation_key == "schedule_bedtime"
+    assert writes(sdk) == []
+
+
+async def test_a_pause_named_bedtime_on_other_days_can_be_deleted(hass, sdk) -> None:
+    other = {**HOMEWORK, "name": "Bedtime", "days": ["Friday"]}
+    sdk.set_route("schedule.get_schedules", [other])
+
+    await call(hass, "delete_schedule", profile="Kids", schedule="Bedtime")
+
+    assert writes(sdk) == [("delete_schedule", (other,), {})]
+
+
+async def test_a_rename_to_another_profiles_name_is_refused(hass, sdk) -> None:
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "rename_profile", profile="Adults", name="kids")
+
+    assert raised.value.translation_key == "profile_name_taken"
+    assert writes(sdk) == []
+    # A change of case of the profile's own name is a rename.
+    await call(hass, "rename_profile", profile="Adults", name="ADULTS")
+    assert writes(sdk) == [("rename_profile", (NETWORK_ID, "222", "ADULTS"), {})]

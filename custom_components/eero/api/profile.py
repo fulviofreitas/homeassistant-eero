@@ -63,6 +63,16 @@ def pause_id(entry: dict[str, Any]) -> str | None:
     return url.rstrip("/").rsplit("/", 1)[-1] or None
 
 
+def is_bedtime_pause(entry: dict[str, Any]) -> bool:
+    """Whether a scheduled pause is one the profile's Bedtime entities control."""
+    if str(entry.get("name", "")).strip().lower() != _BEDTIME_NAME:
+        return False
+    days = frozenset(
+        day.strip().lower() for day in entry.get("days") or [] if isinstance(day, str)
+    )
+    return days in (_WEEKDAYS, _WEEKEND)
+
+
 def _pause_details(entry: dict[str, Any]) -> dict[str, Any]:
     """A scheduled pause as its ID, name, days, start, end and enabled state."""
     return {
@@ -528,9 +538,11 @@ class EeroProfile(EeroResource):
     async def async_create_schedule(
         self, name: str, days: list[str], start: time, end: time, enabled: bool
     ) -> None:
-        """Create a scheduled pause, unless an identical one exists.
+        """Create a scheduled pause, unless one with these values exists.
 
-        Identical: the same name, days (in any order and case) and times.
+        A pause with the same name, days (in any order and case) and times is
+        that pause: nothing is sent when it is already enabled or disabled as
+        asked, and otherwise only its enabled state is changed.
         """
         wanted_days = {day.lower() for day in days}
         hhmm_start, hhmm_end = start.strftime("%H:%M"), end.strftime("%H:%M")
@@ -541,6 +553,8 @@ class EeroProfile(EeroResource):
                 and entry.get("start") == hhmm_start
                 and entry.get("end") == hhmm_end
             ):
+                if entry.get("enabled") is not enabled:
+                    await self.async_update_schedule(entry, {"enabled": enabled})
                 return
         await self.api.call(
             self.api.sdk.schedule.create_schedule(

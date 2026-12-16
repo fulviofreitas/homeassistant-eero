@@ -36,7 +36,7 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork, EntryNotFound, canonical_field, canonical_mac
-from .api.profile import EeroProfile, pause_id
+from .api.profile import EeroProfile, is_bedtime_pause, pause_id
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED,
@@ -222,6 +222,8 @@ _DAYS = vol.All(
     cv.ensure_list,
     vol.Length(min=1),
     [vol.All(cv.string, str.strip, str.lower, vol.In(DAYS))],
+    # A day given twice is one day.
+    lambda days: list(dict.fromkeys(days)),
 )
 
 # A profile by name or ID, on any loaded network unless target_network says.
@@ -846,8 +848,19 @@ async def _async_find_schedule(
     return found[0]
 
 
+def _check_pause_times(start: Any, end: Any) -> None:
+    """Refuse a pause that would start and end at the same time."""
+    if start == end:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_same_start_end",
+            translation_placeholders={"time": str(start)[:5]},
+        )
+
+
 async def _async_create_schedule(service: ServiceCall) -> None:
     hass = service.hass
+    _check_pause_times(service.data[ATTR_START], service.data[ATTR_END])
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
     failures = _ActionFailures(hass)
     await failures.run(
@@ -875,6 +888,10 @@ async def _async_update_schedule(service: ServiceCall) -> None:
     }
     if ATTR_DAYS in service.data:
         changes[ATTR_DAYS] = [day.capitalize() for day in service.data[ATTR_DAYS]]
+    _check_pause_times(
+        service.data[ATTR_START].strftime("%H:%M") if ATTR_START in service.data else pause.get("start"),
+        service.data[ATTR_END].strftime("%H:%M") if ATTR_END in service.data else pause.get("end"),
+    )
     failures = _ActionFailures(hass)
     await failures.run(entry, profile.async_update_schedule(pause, changes))
     await runtime.coordinator(TIER_DAILY).async_request_refresh()
@@ -885,6 +902,12 @@ async def _async_delete_schedule(service: ServiceCall) -> None:
     hass = service.hass
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
     pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    if is_bedtime_pause(pause):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_bedtime",
+            translation_placeholders={"profile": profile.name or str(profile.id)},
+        )
     failures = _ActionFailures(hass)
     await failures.run(entry, profile.async_delete_schedule(pause))
     await runtime.coordinator(TIER_DAILY).async_request_refresh()
@@ -915,8 +938,20 @@ async def _async_create_profile(service: ServiceCall) -> None:
 async def _async_rename_profile(service: ServiceCall) -> None:
     hass = service.hass
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
-    if profile.name == service.data[ATTR_NAME]:
+    name = service.data[ATTR_NAME]
+    if profile.name == name:
         return
+    others = await _async_mapped(hass, entry, profile.network.async_read_profiles())
+    if any(
+        other.id != profile.id and (other.name or "").strip().lower() == name.lower()
+        for other in others
+    ):
+        # Two profiles of one name could no longer be told apart by name.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="profile_name_taken",
+            translation_placeholders={"name": name},
+        )
     failures = _ActionFailures(hass)
     await failures.run(entry, profile.async_rename(service.data[ATTR_NAME]))
     await runtime.coordinator(TIER_FAST).async_request_refresh()
