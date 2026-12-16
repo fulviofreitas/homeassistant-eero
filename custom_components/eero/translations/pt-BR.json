@@ -429,6 +429,96 @@
                     "description": "(Obrigatório) O novo tipo."
                 }
             }
+        },
+        "set_device_profile": {
+            "name": "Definir perfil do dispositivo",
+            "description": "Move um dispositivo da rede para um perfil.",
+            "fields": {
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil. O eero retira o dispositivo do perfil anterior. Não é possível retirar o dispositivo de todos os perfis por aqui."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
+        },
+        "pause_device": {
+            "name": "Pausar dispositivo",
+            "description": "Pausa ou retoma o acesso à internet de um dispositivo.",
+            "fields": {
+                "paused": {
+                    "name": "Pausado",
+                    "description": "(Obrigatório) Verdadeiro para pausar, falso para retomar."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
+        },
+        "block_device": {
+            "name": "Bloquear dispositivo",
+            "description": "Bloqueia um dispositivo na rede, ou o desbloqueia.",
+            "fields": {
+                "blocked": {
+                    "name": "Bloqueado",
+                    "description": "(Obrigatório) Verdadeiro para bloquear, falso para desbloquear."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
         }
     },
     "selector": {
@@ -1043,6 +1133,15 @@
         },
         "entity_without_device": {
             "message": "{entity_id} não pertence a um dispositivo."
+        },
+        "no_profile_unsupported": {
+            "message": "O eero não permite retirar um dispositivo de todos os perfis pelo Home Assistant. Mova-o para outro perfil."
+        },
+        "profile_not_found": {
+            "message": "Nenhum perfil eero corresponde a {profile}."
+        },
+        "profile_ambiguous": {
+            "message": "{count} perfis eero se chamam {profile}; informe o ID do perfil ou renomeie um deles no app eero."
         }
     },
     "issues": {

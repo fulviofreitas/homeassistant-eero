@@ -58,6 +58,7 @@ ACTIVITIES_DATA_USAGE_PREMIUM = [
 ]
 
 ATTR_AUTOMATIC = "automatic"
+ATTR_BLOCKED = "blocked"
 ATTR_BLOCKED_APPS = "blocked_apps"
 ATTR_CLIENT_PORT = "client_port"
 ATTR_DELETE_FORWARDS = "delete_forwards"
@@ -71,6 +72,8 @@ ATTR_IPV4 = "ipv4"
 ATTR_IPV6 = "ipv6"
 ATTR_MAC = "mac"
 ATTR_NICKNAME = "nickname"
+ATTR_PAUSED = "paused"
+ATTR_PROFILE = "profile"
 ATTR_PROTOCOL = "protocol"
 ATTR_PUBLIC_STATIC_IP = "public_static_ip"
 ATTR_RESERVATION = "reservation"
@@ -115,13 +118,16 @@ RELEASE_URL = (
     "https://support.eero.com/hc/en-us/articles/209636523-eero-Software-Release-Notes"
 )
 
+SERVICE_BLOCK_DEVICE = "block_device"
 SERVICE_CREATE_PORT_FORWARD = "create_port_forward"
 SERVICE_CREATE_RESERVATION = "create_reservation"
 SERVICE_DELETE_PORT_FORWARD = "delete_port_forward"
 SERVICE_DELETE_RESERVATION = "delete_reservation"
+SERVICE_PAUSE_DEVICE = "pause_device"
 SERVICE_SET_BLOCKED_APPS = "set_blocked_apps"
 SERVICE_SET_CUSTOM_DNS = "set_custom_dns"
 SERVICE_SET_DEVICE_NICKNAME = "set_device_nickname"
+SERVICE_SET_DEVICE_PROFILE = "set_device_profile"
 SERVICE_SET_DEVICE_TYPE = "set_device_type"
 
 CONF_MISCELLANEOUS = "miscellaneous"

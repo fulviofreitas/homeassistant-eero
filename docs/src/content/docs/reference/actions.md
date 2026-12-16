@@ -1,21 +1,21 @@
 ---
 title: Actions
-description: Reference for the eight eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, set custom DNS, and set a device's nickname and type, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
+description: Reference for the 11 eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, set custom DNS, and set a device's nickname, type, and profile, or pause or block it, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
 ---
 
-The integration adds eight actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
+The integration adds 11 actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
 
-The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.set_device_nickname` and `eero.set_device_type` use device, entity, text, and select selectors.
+The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device` use device, entity, text, select, and boolean selectors.
 
 ## Common behavior
 
-These rules apply to all eight actions, except where the sections for `eero.set_device_nickname` and `eero.set_device_type` say otherwise: those two act on one device, fail when no device matches, and refresh the fast tier.
+These rules apply to all 11 actions, except where the sections for the five device actions, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device`, say otherwise: those act on one device and fail when no device matches.
 
 - **Targets.** `target_network` takes one network name or ID, or a list of them. A network matches when its numeric ID or its exact name, which is case-sensitive, equals the value. The nickname and the city shown in the setup flow do not match.
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, and `eero.set_device_type` refresh the fast tier. The other five actions refresh the daily tier. The refresh runs even when nothing was sent, except for the two device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. `eero.block_device` refreshes both tiers. The other five actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -334,6 +334,76 @@ data:
   device_type: printer
 ```
 
+## `eero.set_device_profile`
+
+<span class="api-tag api-tag--write">write</span>
+
+Moves one device into a profile. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors, so it can be any device on the network, including one that has no entities. The integration handles the call in this order:
+
+1. It reads the network's profiles from eero, with their device lists. A profile is changed by sending its whole device list, so the action fails without writing when the profiles cannot be read.
+2. It finds the profile by its ID, or else by its name, without regard to case. When no profile matches, or more than one has the name, it fails without writing.
+3. It sends nothing, and does not refresh, when the device is already in that profile, and in no other.
+4. It writes only the profile the device joins. A device has one profile, so eero takes it out of the old one, as with the device's **Profile** select.
+5. It reads the profiles back, up to three times, two seconds apart, and fails if the device is not in the new profile, or is still in the old one.
+6. It refreshes the fast tier.
+
+A device cannot be taken out of every profile. eero refuses the write that drops a device from a profile's list, so `none`, `unassigned`, an empty value, and `null` are refused with that reason; move the device into another profile instead. A profile that is actually named `none` or `unassigned` is that profile.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | | No | | | As for `eero.set_device_nickname`; at least one of `mac`, `ip`, `device_id`, `entity_id` is required. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.set_device_profile
+data:
+  mac: "00:00:5e:00:53:10"
+  profile: Kids
+```
+
+**Errors:** the errors of `eero.set_device_nickname`, and:
+
+- `eero does not let a device be taken out of every profile from Home Assistant. Move it into another profile instead.` for `none`, `unassigned`, an empty value, or `null`.
+- `No eero profile matches <profile>.` when no profile matches.
+- `<count> eero profiles are named <profile>; give the profile's ID, or rename one in the eero app.` when more than one profile has the name.
+- `api_error` when eero does not apply the move.
+
+## `eero.pause_device`
+
+<span class="api-tag api-tag--write">write</span>
+
+Pauses or resumes one device's internet access, like the device's **Paused** switch. The device stays connected to the network. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors. Nothing is sent when the device is already in that state. The action refreshes the fast tier.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `paused` | Boolean | Yes | None | Boolean | `true` to pause, `false` to resume. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | | No | | | As for `eero.set_device_nickname`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.pause_device
+data:
+  ip: 192.0.2.10
+  paused: true
+```
+
+## `eero.block_device`
+
+<span class="api-tag api-tag--write">write</span>
+
+Blocks one device from the network, or unblocks it, like the device's **Blocked** switch. The device is found as for [`eero.set_device_nickname`](#eeroset_device_nickname), with the same errors. The integration reads the block list from eero first, every time, rather than use the daily tier's copy, which can be up to a day old. Nothing is sent when the block list already shows the state you asked for. After a change the action refreshes the fast and daily tiers, as the **Blocked** switch does, since blocking changes the device list too. A blocked device stays in eero's device list, so it can be unblocked with this action.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `blocked` | Boolean | Yes | None | Boolean | `true` to block, `false` to unblock. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | | No | | | As for `eero.set_device_nickname`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.block_device
+data:
+  mac: "00:00:5e:00:53:10"
+  blocked: true
+```
+
 ## Summary
 
 | Action | Required fields | Optional fields (default) | Refresh | Skips when identical | Restarts mesh |
@@ -346,5 +416,8 @@ data:
 | `eero.set_custom_dns` | `target_network` | `ipv4`, `ipv6`, `automatic` (`false`) | Daily | Yes, per address family, or when already automatic | Yes, a few minutes after the write |
 | `eero.set_device_nickname` | `nickname`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the name matches | No |
 | `eero.set_device_type` | `device_type`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the type matches | No |
+| `eero.set_device_profile` | `profile`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the device is already in the profile | No |
+| `eero.pause_device` | `paused`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the state matches | No |
+| `eero.block_device` | `blocked`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast and daily | Yes, when the block list read from eero matches | No |
 
 The integration does not confirm whether reservation or port forward writes restart the mesh, so those actions carry only the write tag.

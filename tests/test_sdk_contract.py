@@ -263,6 +263,15 @@ async def test_moving_a_client_writes_only_the_profile_it_joins(wire) -> None:
     ]
 
 
+async def test_block_list_read(wire) -> None:
+    """block_device's fallback read is eero-api's BlacklistAPI.get_blacklist."""
+    session, _hub, models = wire
+    session.data = [{"mac": MAC.upper()}]
+
+    assert await models["client"].async_read_blocked() is True
+    assert session.requests == [("GET", f"{NETWORK_URL}/blacklist", {})]
+
+
 async def test_custom_dns_sends_both_families_in_one_write(wire) -> None:
     """Two families changing is one settings write: one mesh reboot, not two."""
     session, _hub, models = wire

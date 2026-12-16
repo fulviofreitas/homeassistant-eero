@@ -161,6 +161,15 @@
         },
         "set_device_type": {
             "service": "mdi:devices"
+        },
+        "set_device_profile": {
+            "service": "mdi:account-switch"
+        },
+        "pause_device": {
+            "service": "mdi:pause-circle"
+        },
+        "block_device": {
+            "service": "mdi:cancel"
         }
     }
 }

@@ -34,10 +34,12 @@ from homeassistant.helpers import (
 
 from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
+from .api.profile import EeroProfile
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork
 from .const import (
     ATTR_AUTOMATIC,
+    ATTR_BLOCKED,
     ATTR_BLOCKED_APPS,
     ATTR_CLIENT_PORT,
     ATTR_DELETE_FORWARDS,
@@ -51,6 +53,8 @@ from .const import (
     ATTR_IPV6,
     ATTR_MAC,
     ATTR_NICKNAME,
+    ATTR_PAUSED,
+    ATTR_PROFILE,
     ATTR_PROTOCOL,
     ATTR_PUBLIC_STATIC_IP,
     ATTR_RESERVATION,
@@ -58,13 +62,16 @@ from .const import (
     ATTR_TARGET_PROFILE,
     CONF_PROFILES,
     DOMAIN,
+    SERVICE_BLOCK_DEVICE,
     SERVICE_CREATE_PORT_FORWARD,
     SERVICE_CREATE_RESERVATION,
     SERVICE_DELETE_PORT_FORWARD,
     SERVICE_DELETE_RESERVATION,
+    SERVICE_PAUSE_DEVICE,
     SERVICE_SET_BLOCKED_APPS,
     SERVICE_SET_CUSTOM_DNS,
     SERVICE_SET_DEVICE_NICKNAME,
+    SERVICE_SET_DEVICE_PROFILE,
     SERVICE_SET_DEVICE_TYPE,
     TIER_DAILY,
     TIER_FAST,
@@ -169,6 +176,27 @@ SET_DEVICE_TYPE_SCHEMA = vol.All(
     ),
     cv.has_at_least_one_key(*_DEVICE_KEYS),
 )
+
+
+def _device_schema(fields: dict[Any, Any]) -> Any:
+    """An action that names one device, plus its own fields."""
+    return vol.All(
+        vol.Schema({**_DEVICE_TARGET, **fields}),
+        cv.has_at_least_one_key(*_DEVICE_KEYS),
+    )
+
+
+# None, blank, "none" or "unassigned" (any case) ask for no profile, which
+# eero does not allow from here (see the note at the top of api/client.py):
+# the action refuses them with that reason rather than "no such profile". A
+# profile actually named one of the words is that profile.
+NO_PROFILE = ("", "none", "unassigned")
+
+SET_DEVICE_PROFILE_SCHEMA = _device_schema(
+    {vol.Required(ATTR_PROFILE): vol.Any(None, vol.All(cv.string, str.strip))}
+)
+PAUSE_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_PAUSED): cv.boolean})
+BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
 
 
 class _ActionFailures:
@@ -482,6 +510,104 @@ async def _async_set_device_type(service: ServiceCall) -> None:
     )
 
 
+def _match_profile(profiles: list[EeroProfile], reference: str) -> EeroProfile:
+    """The one profile whose ID is reference, else whose name is (in any case).
+
+    Raises profile_not_found or profile_ambiguous: two profiles may share a
+    name, and an action must never guess.
+    """
+    found = [profile for profile in profiles if profile.id == reference]
+    if not found:
+        wanted = reference.strip().lower()
+        found = [
+            profile for profile in profiles if (profile.name or "").strip().lower() == wanted
+        ]
+    if not found:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="profile_not_found",
+            translation_placeholders={"profile": reference},
+        )
+    if len(found) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="profile_ambiguous",
+            translation_placeholders={"profile": reference, "count": str(len(found))},
+        )
+    return found[0]
+
+
+async def _async_mapped(hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[Any]) -> Any:
+    """Await a read or write, as an action error on failure."""
+    failures = _ActionFailures(hass)
+    result: list[Any] = []
+
+    async def keep() -> None:
+        result.append(await request)
+
+    await failures.run(entry, keep())
+    failures.raise_if_any()
+    return result[0]
+
+
+async def _async_set_device_profile(service: ServiceCall) -> None:
+    """Move the device the action names into a profile, found by ID or name.
+
+    The profiles are read now, with their device lists: the fast tier only
+    reads them on a network with a profile configured, and the move writes
+    the gaining profile's whole device list.
+    """
+    hass = service.hass
+    entry, runtime, client = _find_client(hass, dict(service.data))
+    profiles = await _async_mapped(hass, entry, client.network.async_read_profiles())
+    reference = service.data[ATTR_PROFILE] or ""
+    names_a_profile = any(
+        reference.lower() in (profile.id, (profile.name or "").strip().lower())
+        for profile in profiles
+    )
+    if reference.lower() in NO_PROFILE and not (reference and names_a_profile):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_profile_unsupported",
+        )
+    target = _match_profile(profiles, reference)
+    if client.only_in(profiles, target):
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, client.async_move_to_profile(profiles, target))
+    await runtime.coordinator(TIER_FAST).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_pause_device(service: ServiceCall) -> None:
+    await _async_client_action(
+        service.hass, dict(service.data), ATTR_PAUSED, "async_set_paused"
+    )
+
+
+async def _async_block_device(service: ServiceCall) -> None:
+    """Block or unblock the device the action names.
+
+    The block list is read from eero first, every time: the daily tier's
+    copy can be up to a day old (or missing when no client is tracked), and
+    its refresh is debounced, so a decision made from it can skip a write
+    that was needed and still report success. Blocking changes the device
+    list as well as the block list, so both tiers are refreshed, as the
+    Blocked switch does.
+    """
+    hass = service.hass
+    data = dict(service.data)
+    entry, runtime, client = _find_client(hass, data)
+    blocked = await _async_mapped(hass, entry, client.async_read_blocked())
+    if blocked == data[ATTR_BLOCKED]:
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, client.async_set_blocked(data[ATTR_BLOCKED]))
+    for tier in (TIER_FAST, TIER_DAILY):
+        await runtime.coordinator(tier).async_request_refresh()
+    failures.raise_if_any()
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -532,4 +658,22 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_SET_DEVICE_TYPE,
         _async_set_device_type,
         schema=SET_DEVICE_TYPE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_DEVICE_PROFILE,
+        _async_set_device_profile,
+        schema=SET_DEVICE_PROFILE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_PAUSE_DEVICE,
+        _async_pause_device,
+        schema=PAUSE_DEVICE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_BLOCK_DEVICE,
+        _async_block_device,
+        schema=BLOCK_DEVICE_SCHEMA,
     )
