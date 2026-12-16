@@ -51,6 +51,6 @@ Select **Download** on the page that opens, and then restart Home Assistant. For
 
 ## 📊 Repository Metrics
 
-![Repository Metrics](./metrics.repository.svg)
+![Repository Metrics](https://raw.githubusercontent.com/fulviofreitas/homeassistant-eero/metrics/metrics.repository.svg)
 
 </div>
