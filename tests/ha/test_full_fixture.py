@@ -298,7 +298,7 @@ async def setup_full(hass, sdk_factory):
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     return sdk, entry
 
 
@@ -356,7 +356,7 @@ async def test_every_writable_entity_reaches_the_sdk(hass, sdk_factory) -> None:
         registry.async_update_entity(entity.entity_id, disabled_by=None)
     if disabled:
         await hass.config_entries.async_reload(entry.entry_id)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
         _registry, entities = registered(hass, entry)
         sdk.resolve = permissive
 
@@ -390,7 +390,7 @@ async def test_every_writable_entity_reaches_the_sdk(hass, sdk_factory) -> None:
             await hass.services.async_call(
                 domain, service, {"entity_id": eid, **data}, blocking=True
             )
-            await hass.async_block_till_done()
+            await hass.async_block_till_done(wait_background_tasks=True)
         except HomeAssistantError as error:
             failures.append((eid, f"raised {error!r}"))
             continue

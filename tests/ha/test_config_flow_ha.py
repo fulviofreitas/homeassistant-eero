@@ -194,7 +194,7 @@ async def test_reconfigure_flow_success_updates_data_and_options(
     sdk_factory()
     entry = make_entry(hass, **{CONF_SCAN_INTERVAL: 300, CONF_TIMEOUT: 30})
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     result = await entry.start_reconfigure_flow(hass)
     assert result["step_id"] == "reconfigure"
@@ -207,7 +207,7 @@ async def test_reconfigure_flow_success_updates_data_and_options(
         result["flow_id"],
         {CONF_SAVE_RESPONSES: True, CONF_SCAN_INTERVAL: 120, CONF_TIMEOUT: 20},
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
@@ -229,7 +229,7 @@ async def test_reconfigure_flow_validation_error(hass, sdk_factory) -> None:
     sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     result = await entry.start_reconfigure_flow(hass)
     assert result["step_id"] == "reconfigure"
@@ -249,12 +249,12 @@ async def test_reconfigure_overrides_an_existing_options_value(hass, sdk_factory
     sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_SCAN_INTERVAL: 500, CONF_TIMEOUT: 25}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
@@ -264,7 +264,7 @@ async def test_reconfigure_overrides_an_existing_options_value(hass, sdk_factory
         result["flow_id"],
         {CONF_SAVE_RESPONSES: False, CONF_SCAN_INTERVAL: 180, CONF_TIMEOUT: 15},
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["reason"] == "reconfigure_successful"
     assert entry.options[CONF_SCAN_INTERVAL] == 180
@@ -296,7 +296,7 @@ async def test_options_flow_happy_path_updates_entry(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "networks"
@@ -325,7 +325,7 @@ async def test_options_flow_happy_path_updates_entry(hass, sdk_factory) -> None:
         result["flow_id"],
         {CONF_SAVE_RESPONSES: True, CONF_SCAN_INTERVAL: 180, CONF_TIMEOUT: 15},
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_SCAN_INTERVAL] == 180
@@ -348,7 +348,7 @@ def networks_of(*network_ids: str) -> dict:
 
 async def _setup(hass, entry) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.LOADED
 
 
@@ -412,7 +412,7 @@ async def test_change_account_loaded_entry_keeps_registries_and_reloads(
     flow_sdk.auth.token = "NEW-TOKEN"
 
     result = await _verify(hass, await _to_account_verify(hass, entry))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "account_changed"
@@ -439,7 +439,7 @@ async def test_change_account_loaded_entry_reloads_with_the_new_token(
     flow_sdk = config_flow_sdk_factory({"account.get_account": new_account()})
     flow_sdk.auth.token = "NEW-TOKEN"
     result = await _verify(hass, await _to_account_verify(hass, entry))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["reason"] == "account_changed"
     assert entry.state is ConfigEntryState.LOADED
@@ -458,7 +458,7 @@ async def test_change_account_entry_not_loaded_schedules_a_reload(
     flow_sdk = config_flow_sdk_factory({"account.get_account": new_account()})
     flow_sdk.auth.token = "NEW-TOKEN"
     result = await _verify(hass, await _to_account_verify(hass, entry))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["reason"] == "account_changed"
     assert entry.unique_id == NEW_UNIQUE_ID
@@ -604,7 +604,7 @@ async def test_change_account_to_the_same_account_acts_as_a_relogin(
     result = await _verify(
         hass, await _to_account_verify(hass, entry, login="someone@example.com")
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "account_changed"
@@ -770,7 +770,7 @@ async def test_reauth_loaded_entry_is_reloaded_once_by_its_listener(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CODE: "123456"}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
@@ -795,7 +795,7 @@ async def test_reauth_entry_not_loaded_is_reloaded_by_the_flow(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CODE: "123456"}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["reason"] == "reauth_successful"
     assert entry.data[CONF_USER_TOKEN] == "NEW-TOKEN"

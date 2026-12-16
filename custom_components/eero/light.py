@@ -17,7 +17,7 @@ from .entity import (
     KIND_EEROS,
     EeroEntity,
     EeroEntityDescription,
-    build_entities,
+    async_setup_platform_entities,
 )
 
 if TYPE_CHECKING:
@@ -55,13 +55,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero light entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            LIGHT_DESCRIPTIONS,
-            EeroLightEntity,
-            (KIND_EEROS,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        LIGHT_DESCRIPTIONS,
+        EeroLightEntity,
+        (KIND_EEROS,),
+        async_add_entities,
     )
 
 

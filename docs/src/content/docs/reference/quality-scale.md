@@ -43,7 +43,7 @@ The file records 97 percent line coverage for the integration's tests, measured 
 | has-entity-name | done | Entity names come from the device name and the translated entity name. |
 | runtime-data | done | Each config entry keeps its runtime data in the entry. |
 | test-before-configure | done | The login and verification steps check the account before the entry is created. |
-| test-before-setup | done | The first refresh runs during setup. An expired session starts reauthentication. |
+| test-before-setup | done | The fast tier's first refresh runs during setup; the hourly and daily tiers' first refresh runs right after it, in the background. An expired session starts reauthentication. |
 | unique-config-entry | done | The eero account ID is the unique ID, so an account cannot be added twice. |
 
 ## Silver

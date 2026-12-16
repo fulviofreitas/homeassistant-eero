@@ -69,7 +69,7 @@ async def test_ids_on_sensors_round_trip_through_the_delete_actions(
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     daily = entry.runtime_data.coordinator(TIER_DAILY)
 
     registry = er.async_get(hass)
@@ -96,7 +96,7 @@ async def test_ids_on_sensors_round_trip_through_the_delete_actions(
         blocking=True,
     )
     await daily.async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     reservations = hass.states.get(reservations_id)
     forwards = hass.states.get(forwards_id)
@@ -130,6 +130,6 @@ async def test_ids_on_sensors_round_trip_through_the_delete_actions(
     ]
 
     await daily.async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(reservations_id).attributes["reservations"] == {}
     assert hass.states.get(forwards_id).attributes["forwards"] == {}

@@ -59,7 +59,7 @@ async def test_network_reboot_button_press_calls_the_sdk(hass, sdk_factory) -> N
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -100,7 +100,7 @@ async def test_port_action_button_press_calls_port_action_and_refreshes(
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -112,9 +112,9 @@ async def test_port_action_button_press_calls_port_action_and_refreshes(
     # Disabled by default (disruptive, unconfirmed write): enable it, then
     # reload so the entity actually gets a state, before pressing it.
     registry.async_update_entity(button_id, disabled_by=None)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     await hass.services.async_call(
         "button", "press", {"entity_id": button_id}, blocking=True

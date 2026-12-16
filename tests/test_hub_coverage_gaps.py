@@ -213,6 +213,8 @@ async def test_backup_reads_propagate_other_exceptions() -> None:
                 "reservations.get_reservations": [],
                 "forwards.get_forwards": [],
                 "security.get_fast_transition": {"fast_transition": False},
+                # Read alongside the others now, before the backup reads.
+                "updates.get_updates": {},
                 "backup_access_points.list": eero_api.EeroException("boom"),
             }
         )

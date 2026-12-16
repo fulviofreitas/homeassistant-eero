@@ -28,7 +28,7 @@ from .const import (
     PERIOD_WEEK,
     RESOURCE_MAP,
 )
-from .util import api_url
+from .util import api_url, gather_in_order
 
 if TYPE_CHECKING:
     from . import EeroHub, EeroUpdateConfig
@@ -40,6 +40,10 @@ async def fetch_hourly(
     """Insights and data usage series for the configured activity metrics."""
     timezone = (network.get("timezone") or {}).get("value") or "UTC"
     activity_data: dict[str, Any] = {}
+    # Where each answer goes, and the read for it: all run together, under
+    # the hub's cap on requests in flight.
+    targets: list[tuple[dict[str, Any], str]] = []
+    reads: list[Awaitable[Any]] = []
     for resource, activities in config.activity.items():
         resource = RESOURCE_MAP.get(resource, resource)
         activity_data[resource] = {}
@@ -47,15 +51,17 @@ async def fetch_hourly(
             if resource == "profiles":
                 activity_data[resource][activity] = {}
                 for profile_id in config.profiles:
-                    activity_data[resource][activity][profile_id] = (
-                        await hub.update_activity(
+                    targets.append((activity_data[resource][activity], profile_id))
+                    reads.append(
+                        hub.update_activity(
                             activity, network_id, resource, timezone, profile_id
                         )
                     )
             else:
-                activity_data[resource][activity] = await hub.update_activity(
-                    activity, network_id, resource, timezone
-                )
+                targets.append((activity_data[resource], activity))
+                reads.append(hub.update_activity(activity, network_id, resource, timezone))
+    for (target, key), result in zip(targets, await gather_in_order(*reads), strict=True):
+        target[key] = result
     return activity_data
 
 

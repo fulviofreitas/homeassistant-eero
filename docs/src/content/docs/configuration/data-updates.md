@@ -98,7 +98,8 @@ While a tier is failing, its entities are unavailable. They recover on the next 
 ## Setup and failures
 
 - **Setup:** the fast tier must succeed for the integration to load. If the fast tier fails, Home Assistant retries setup later. If the stored session has expired, the integration starts reauthentication.
-- **Hourly and daily tiers at setup:** a failure does not stop setup. The entities of that tier stay unavailable until its next successful poll.
+- **Hourly and daily tiers at setup:** setup waits only for the fast tier. The hourly and daily tiers are read for the first time right after setup, in the background, so Home Assistant's startup does not wait for them. Until that first read arrives, their entities are unavailable, and the entities that need one of their values, such as a client's **Blocked** switch, are added when it arrives. Neither ever shows a guessed state: a blocked client is never shown as unblocked while the block list is being read. A failure does not stop setup. The entities of that tier stay unavailable until its next successful poll.
+- **Requests in parallel:** each tier reads its networks, and the independent reads of each network, at the same time, with at most four requests in flight for the account.
 - **Failed polls:** entities of the failing tier become unavailable. The integration does not show stale values.
 - **Expired session:** the integration starts reauthentication. See [Reconfigure](/configuration/reconfigure/#sign-in-again).
 
@@ -106,7 +107,7 @@ While a tier is failing, its entities are unavailable. They recover on the next 
 
 - **Clients:** with the exclude filter, a client that joins the network gets its entities on the next fast poll, without a reload. With the include filter, only the clients you selected get entities.
 - **eero ports:** a new port appears after the next daily poll, or after a daily refresh that a write triggers.
-- **eero Plus:** when a network becomes entitled to eero Plus, the entities that the integration adds on each fast poll appear without a reload. The Run Internet Backup Test button is created at setup, so it appears after a reload.
+- **eero Plus:** when a network becomes entitled to eero Plus, the entities that the integration adds on each fast poll appear without a reload. The Run Internet Backup Test button appears on the next fast poll too.
 
 ## Next steps
 

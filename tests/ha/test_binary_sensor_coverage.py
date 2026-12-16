@@ -73,7 +73,7 @@ async def test_connected_binary_sensor_reports_wireless_only_attrs(hass, sdk_fac
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 

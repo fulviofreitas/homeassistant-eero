@@ -14,7 +14,7 @@ from .entity import (
     KIND_EEROS,
     EeroEntity,
     EeroEntityDescription,
-    build_entities,
+    async_setup_platform_entities,
 )
 
 
@@ -42,13 +42,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero number entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            NUMBER_DESCRIPTIONS,
-            EeroNumberEntity,
-            (KIND_EEROS,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        NUMBER_DESCRIPTIONS,
+        EeroNumberEntity,
+        (KIND_EEROS,),
+        async_add_entities,
     )
 
 

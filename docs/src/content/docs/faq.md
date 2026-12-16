@@ -38,7 +38,7 @@ Blocking apps is an eero Plus feature, but the integration doesn't check for the
 
 ### I have eero Plus, but some Plus entities are missing. Why?
 
-The integration checks eero Plus when it creates entities. Most entities appear on the next fast poll. Buttons, events, and some other platforms are created only at setup, so reload the integration after you subscribe. The entity reference explains which platforms work which way. See [How devices and entities are created](/reference/entities/overview/#how-devices-and-entities-are-created).
+The integration checks eero Plus when it creates entities. The missing entities appear on the next fast or daily poll, without a reload. The entity reference explains which platforms work which way. See [How devices and entities are created](/reference/entities/overview/#how-devices-and-entities-are-created).
 
 ## Entities
 

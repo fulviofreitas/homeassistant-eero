@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import Awaitable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -41,9 +42,9 @@ from eero.exceptions import (
 from . import daily as daily_tier
 from . import hourly as hourly_tier
 from .account import EeroAccount
-from .const import DEFAULT_REQUEST_TIMEOUT, REDACT_KEYS
+from .const import DEFAULT_REQUEST_TIMEOUT, MAX_PARALLEL_REQUESTS, REDACT_KEYS
 from .throughput import WanTotal, wan_total
-from .util import api_url, premium_enabled
+from .util import api_url, gather_in_order, premium_enabled
 
 __all__ = [
     "EeroAPIException",
@@ -60,6 +61,7 @@ __all__ = [
     "UnavailableFeature",
     "WanTotal",
     "collect_unavailable",
+    "gather_in_order",
     "premium_enabled",
     "wan_total",
 ]
@@ -128,6 +130,10 @@ class EeroHub:
         self.save_location = save_location
         self.request_timeout = request_timeout or DEFAULT_REQUEST_TIMEOUT
         self.release_notes_cache: dict[str, dict[str, Any] | None] = {}
+        # Reads run in parallel (networks, and the independent reads of
+        # each), but never more than this many requests at once, for the
+        # whole account: eero rate-limits per account.
+        self._requests = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
 
     # -- session ---------------------------------------------------------
 
@@ -173,9 +179,17 @@ class EeroHub:
         The SDK sets ClientTimeout(total=30, sock_read=10) on every request and
         does not let a caller change it, so the configured timeout can only
         ever shorten that, which is why the option is capped at 30 seconds.
+
+        At most MAX_PARALLEL_REQUESTS calls are in flight at once; the wait
+        for a slot does not count against the timeout.
         """
-        async with asyncio.timeout(self.request_timeout):
-            envelope = await request
+        async with self._requests:
+            started = time.monotonic()
+            try:
+                async with asyncio.timeout(self.request_timeout):
+                    envelope = await request
+            finally:
+                _LOGGER.debug("%s took %.2f s", name, time.monotonic() - started)
         data = envelope.get("data") if isinstance(envelope, dict) else None
         await self.save_response(response=data, name=name)
         return data
@@ -360,24 +374,21 @@ class EeroHub:
         if not isinstance(network, dict) or not network:
             raise EeroException(f"Network {network_id} returned no data")
         payload: dict[str, Any] = {"network": network}
+        reads: dict[str, Awaitable[Any]] = {}
         if config.get_devices:
-            payload["devices"] = await self.get_devices(network_id)
+            reads["devices"] = self.get_devices(network_id)
         if config.get_profiles:
-            payload["profiles"] = (
-                await self.call(
-                    self.sdk.profiles.get_profiles(network_id),
-                    name=f"/2.2/networks/{network_id}/profiles",
-                )
-                or []
+            reads["profiles"] = self.call(
+                self.sdk.profiles.get_profiles(network_id),
+                name=f"/2.2/networks/{network_id}/profiles",
             )
         if not (network.get("eeros") or {}).get("data"):
-            payload["eeros"] = (
-                await self.call(
-                    self.sdk.eeros.get_eeros(network_id),
-                    name=f"/2.2/networks/{network_id}/eeros",
-                )
-                or []
+            reads["eeros"] = self.call(
+                self.sdk.eeros.get_eeros(network_id),
+                name=f"/2.2/networks/{network_id}/eeros",
             )
+        for key, value in zip(reads, await gather_in_order(*reads.values()), strict=True):
+            payload[key] = value if key == "devices" else value or []
         return payload
 
     # -- hourly tier -----------------------------------------------------

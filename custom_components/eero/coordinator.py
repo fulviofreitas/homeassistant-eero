@@ -54,6 +54,7 @@ from .api import (
     UnavailableFeature,
     WanTotal,
     collect_unavailable,
+    gather_in_order,
     wan_total,
 )
 from .backoff import backoff_interval, respect_retry_after
@@ -159,11 +160,13 @@ class EeroTierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Retry-After asks for it) until the next success. Timeouts and transport
         errors fail the poll, which makes this tier's entities unavailable.
         """
-        data: dict[str, Any] = {}
+        networks = list(self.runtime.update_config.items())
         try:
             with collect_unavailable() as unavailable:
-                for network_id, config in self.runtime.update_config.items():
-                    data[network_id] = await self._fetch(network_id, config)
+                # Every network at once; hub.call caps the requests in flight.
+                results = await gather_in_order(
+                    *(self._fetch(network_id, config) for network_id, config in networks)
+                )
         except EeroAuthenticationException as error:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
@@ -191,6 +194,10 @@ class EeroTierCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="api_error",
                 translation_placeholders={"error": str(error)},
             ) from error
+        data = {
+            network_id: result
+            for (network_id, _config), result in zip(networks, results, strict=True)
+        }
         self.update_interval = self.base_interval
         self._retrying = False
         self.runtime.report_unavailable(self.tier, unavailable)
@@ -440,15 +447,33 @@ class EeroRuntime:
         self.entry.async_on_unload(self.burst.async_shutdown)
 
     async def async_first_refresh(self) -> None:
-        """Refresh the fast tier first: the other two read its network payload.
+        """Refresh the fast tier; start the daily and hourly tiers behind it.
 
-        Only the fast tier gates setup. A failure in the hourly or daily tier
-        makes that tier's entities unavailable until its next poll; it does
+        Only the fast tier gates setup: its few requests per network are what
+        the entities are built from, and the other two tiers read its network
+        payload. The daily and hourly tiers (the block list, schedules,
+        ports, activity series: most of the requests) are first read in the
+        background, so Home Assistant's startup does not wait for them.
+
+        Until a slow tier's first read lands, its entities are unavailable,
+        and the ones that need one of its values (a client's Blocked switch,
+        a profile's bedtime) are not created yet; platform setup adds them
+        when the read arrives. None of them reports a guessed state, so
+        nothing reads as unblocked before eero has said so. A failure in
+        either tier keeps its entities unavailable until its retry; it does
         not hold the whole entry in setup-retry.
         """
         await self.coordinators[TIER_FAST].async_config_entry_first_refresh()
-        await self.coordinators[TIER_DAILY].async_refresh()
-        await self.coordinators[TIER_HOURLY].async_refresh()
+        self.entry.async_create_background_task(
+            self.hass, self._async_slow_first_refresh(), f"{DOMAIN} first slow refresh"
+        )
+
+    async def _async_slow_first_refresh(self) -> None:
+        """First read of the daily and hourly tiers, together."""
+        await asyncio.gather(
+            self.coordinators[TIER_DAILY].async_refresh(),
+            self.coordinators[TIER_HOURLY].async_refresh(),
+        )
 
     def previous(self, tier: str, network_id: str) -> dict[str, Any]:
         """Return a tier's last data for a network.

@@ -25,10 +25,7 @@ The integration builds entities only for the resources you select in the setup f
 
 Most other entities are created whenever the integration can read the property for the resource, even when the value is currently empty. Such an entity shows `unknown` until the API reports a value.
 
-Entities are added in two ways:
-
-- **Without a reload.** The binary sensor, device tracker, select, sensor, and switch platforms check on every fast poll. They add entities for clients and profiles that appear later, and they pick up eero Plus entities once a subscription starts. A client that joins the network gets its entities on the next fast poll, if the client filter allows it. New eero ports get their port entities after the next daily poll.
-- **At setup only.** The button, event, light, number, text, time, and update platforms are built once when the integration sets up. The App events event entity and the Run Internet Backup Test button are in this group. If you gain eero Plus after setup, reload the integration to get the Plus-only buttons.
+Entities are added without a reload. Every platform checks on every fast and daily poll. It adds entities for clients, profiles and eeros that appear later, entities whose value comes from the daily tier once that tier has been read, and eero Plus entities once a subscription starts. A client that joins the network gets its entities on the next fast poll, if the client filter allows it. New eero ports get their port entities after the next daily poll.
 
 ## Device names
 

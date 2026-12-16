@@ -14,7 +14,7 @@ The integration has one event: the **App events** entity. It fires when the eero
 | Unique ID | `NID-app_events` |
 | Category | Diagnostic |
 | Tier | Hourly |
-| Created when | You select the **App Events** metric in the activity metrics step for the network. The entity is created at setup. |
+| Created when | You select the **App Events** metric in the activity metrics step for the network. The entity is created at setup, or on the next poll after you select the metric. |
 | eero Plus | Not required |
 | Event types | `app_event` |
 
@@ -32,7 +32,7 @@ The integration redacts these keys in the event data, and replaces each value wi
 
 The hourly tier reads the first page of app events from the eero API, which holds 25 events. The entity fires an event as follows:
 
-1. When the entity is added, it records the events on the current page as seen, and does not fire them.
+1. When the entity is added, it records the events on the current page as seen, and does not fire them. If the hourly tier has not been read yet, which is usual right after Home Assistant starts, it records the events of that first read instead.
 2. On each hourly update, it fires `app_event` once for each event on the page that it has not seen before.
 3. An event that is not on the page at any hourly read never fires.
 

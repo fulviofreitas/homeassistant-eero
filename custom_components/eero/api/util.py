@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable
 from typing import Any
 
 from eero.const import API_ENDPOINT
@@ -74,3 +76,17 @@ def premium_enabled(network: dict[str, Any], features: Any) -> bool:
         capable=(network.get("capabilities") or {}).get("premium", {}).get("capable"),
         status=network.get("premium_status"),
     )
+
+
+async def gather_in_order(*reads: Awaitable[Any]) -> list[Any]:
+    """Await reads together; return their results in order.
+
+    Every read runs to the end, as one after the other did, and the first
+    failure in argument order is raised, not an ExceptionGroup, so callers
+    keep catching the SDK's own exceptions.
+    """
+    results = await asyncio.gather(*reads, return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+    return results

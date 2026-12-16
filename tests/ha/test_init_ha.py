@@ -56,7 +56,7 @@ async def test_setup_entry_loads_and_creates_entities_for_every_platform(
     entry = make_entry(hass)
 
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.config_entries import ConfigEntryState
 
@@ -95,7 +95,7 @@ async def test_setup_entry_never_uses_the_executor(hass, sdk_factory, monkeypatc
     monkeypatch.setattr(hass, "async_add_executor_job", guarded)
 
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_auth_failure_on_first_refresh_starts_reauth(hass, sdk_factory) -> None:
@@ -104,7 +104,7 @@ async def test_auth_failure_on_first_refresh_starts_reauth(hass, sdk_factory) ->
     entry = make_entry(hass)
 
     await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.config_entries import ConfigEntryState
 
@@ -121,7 +121,7 @@ async def test_empty_network_during_setup_recovers_on_native_retry(
     entry = make_entry(hass)
 
     assert not await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.SETUP_RETRY
 
     sdk.set_route("networks.get_network", network_envelope())
@@ -138,7 +138,7 @@ async def test_rate_limit_doubles_the_fast_interval_and_resets_on_success(
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     runtime = entry.runtime_data
     coordinator = runtime.coordinator(TIER_FAST)
@@ -160,7 +160,7 @@ async def test_rate_limit_honours_retry_after_capped_at_an_hour(hass, sdk_factor
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     fast = entry.runtime_data.coordinator(TIER_FAST)
     sdk.set_route(
@@ -198,7 +198,7 @@ async def test_a_failed_daily_poll_retries_within_minutes_then_resets(
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     coordinator = entry.runtime_data.coordinator(TIER_DAILY)
     assert coordinator.update_interval == timedelta(days=1)
@@ -223,7 +223,7 @@ async def test_a_gone_network_issue_names_the_network(hass, sdk_factory) -> None
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     sdk.set_route("networks.get_network", EeroNotFoundException("network", NETWORK_ID))
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
@@ -243,7 +243,7 @@ async def test_switch_turn_on_calls_the_sdk_and_skips_when_already_on(
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     entity_id = "switch.testnetwork_band_steering"
     state = hass.states.get(entity_id)
@@ -260,7 +260,7 @@ async def test_switch_turn_on_calls_the_sdk_and_skips_when_already_on(
     # Fast tier re-fetch picks up band_steering=True from the updated envelope.
     sdk.set_route("networks.get_network", network_envelope(band_steering=True))
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     sdk.calls.clear()
     await hass.services.async_call(
@@ -286,7 +286,7 @@ async def test_mlo_mode_select_only_created_when_capable(hass, sdk_factory) -> N
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert hass.states.get("select.testnetwork_mlo_mode") is None
 
@@ -338,7 +338,7 @@ async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass, **eero_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -394,7 +394,7 @@ async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) 
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     entity_id = "select.testnetwork_mlo_mode"
     state = hass.states.get(entity_id)
@@ -425,7 +425,7 @@ async def test_power_saving_and_fast_transition_switches(hass, sdk_factory) -> N
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     power_saving_id = "switch.testnetwork_power_saving"
     fast_transition_id = "switch.testnetwork_802_11r_fast_transition"
@@ -455,7 +455,7 @@ async def test_power_saving_and_fast_transition_switches(hass, sdk_factory) -> N
     # sends nothing new only once the daily tier reports it as on.
     sdk.set_route("security.get_fast_transition", {"fast_transition": True})
     await entry.runtime_data.coordinator(TIER_DAILY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(fast_transition_id).state == "on"
 
     sdk.calls.clear()
@@ -472,7 +472,7 @@ async def test_reservation_forward_and_dns_services_call_the_sdk(hass, sdk_facto
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     sdk.set_route("reservations.create_reservation", {})
     await hass.services.async_call(
@@ -585,7 +585,7 @@ async def test_switch_block_and_unblock_client(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass, **client_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -608,7 +608,7 @@ async def test_switch_block_and_unblock_client(hass, sdk_factory) -> None:
 
     sdk.set_route("blacklist.get_blacklist", [{"mac": mac}])
     await entry.runtime_data.coordinator(TIER_DAILY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     state = hass.states.get(entity_id)
     assert state.state == "on"
 
@@ -653,7 +653,7 @@ async def test_switch_and_time_bedtime_schedule(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass, **profile_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -699,7 +699,7 @@ async def test_switch_and_time_bedtime_schedule(hass, sdk_factory) -> None:
         ],
     )
     await entry.runtime_data.coordinator(TIER_DAILY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(switch_id).state == "on"
 
     time_id = registry.async_get_entity_id(
@@ -748,7 +748,7 @@ async def _content_filter_setup(hass, sdk_factory, dns_policies_enabled):
     )
     entry = make_entry(hass, **profile_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -785,7 +785,7 @@ async def test_content_filter_switch_writes_through_the_sdk_and_rereads(
     await hass.services.async_call(
         "switch", "turn_on", {"entity_id": entity_id}, blocking=True
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert (
         "dns_policies",
@@ -803,7 +803,7 @@ async def test_sqm_switch_writes_through_the_sdk_and_rereads(hass, sdk_factory) 
     sdk = sdk_factory({**default_routes(), "networks.get_network": network_envelope(sqm=False)})
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -815,7 +815,7 @@ async def test_sqm_switch_writes_through_the_sdk_and_rereads(hass, sdk_factory) 
     sdk.set_route("sqm.set_sqm", {})
     sdk.set_route("networks.get_network", network_envelope(sqm=True))
     await hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert any(
         (d, m) == ("sqm", "set_sqm") and a[:2] == (NETWORK_ID, True)
@@ -869,7 +869,7 @@ async def test_select_profile_assignment_moves_a_client(hass, sdk_factory) -> No
     )
     entry = make_entry(hass, **client_and_profile_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -927,7 +927,7 @@ async def test_select_profile_assignment_with_a_profile_named_unassigned(
     )
     entry = make_entry(hass, **client_and_profile_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -969,7 +969,7 @@ async def test_select_profile_assignment_not_created_without_a_configured_profil
     )
     entry = make_entry(hass, **client_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -987,7 +987,7 @@ async def test_token_persistence_updates_entry_without_reload(hass, sdk_factory)
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     reloads = 0
     original_reload = hass.config_entries.async_reload
@@ -1001,7 +1001,7 @@ async def test_token_persistence_updates_entry_without_reload(hass, sdk_factory)
 
     sdk.auth.token = "NEW-TOKEN"
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert entry.data["user_token"] == "NEW-TOKEN"
     assert reloads == 0
@@ -1018,7 +1018,7 @@ async def test_token_persistence_does_not_overwrite_a_token_from_a_flow(
     sdk = sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     runtime = entry.runtime_data
     # The update listener would reload the entry for a changed token; keep the
     # running hub in place so the comparison below is the only thing under test.
@@ -1070,7 +1070,7 @@ async def test_new_client_gets_entities_without_a_reload(hass, sdk_factory) -> N
     )
     entry = make_entry(hass, **client_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1090,7 +1090,7 @@ async def test_new_client_gets_entities_without_a_reload(hass, sdk_factory) -> N
 
     sdk.set_route("devices.get_devices", [device])
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     entity_id = registry.async_get_entity_id("switch", DOMAIN, unique_id)
     assert entity_id is not None
@@ -1100,7 +1100,7 @@ async def test_new_client_gets_entities_without_a_reload(hass, sdk_factory) -> N
     # A second poll with the same client must not add it again.
     added_before = len(er.async_entries_for_config_entry(registry, entry.entry_id))
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == added_before
 
 
@@ -1134,7 +1134,7 @@ async def test_event_app_events_fires_new_events_once_and_binary_sensor_has_unre
         },
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     event_id = "event.testnetwork_app_events"
     unread_id = "binary_sensor.testnetwork_unread_notifications"
@@ -1146,7 +1146,7 @@ async def test_event_app_events_fires_new_events_once_and_binary_sensor_has_unre
 
     # Re-polling with the same, already-seen event must not fire it.
     await entry.runtime_data.coordinator(TIER_HOURLY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(event_id).state == "unknown"
 
     # A genuinely new event does fire.
@@ -1161,7 +1161,7 @@ async def test_event_app_events_fires_new_events_once_and_binary_sensor_has_unre
     )
     sdk.set_route("notifications.has_unread", {"has_unread": True})
     await entry.runtime_data.coordinator(TIER_HOURLY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     second_state = hass.states.get(event_id).state
     assert second_state != "unknown"
@@ -1169,7 +1169,7 @@ async def test_event_app_events_fires_new_events_once_and_binary_sensor_has_unre
 
     # Re-polling with the same two events again must not fire anything.
     await entry.runtime_data.coordinator(TIER_HOURLY).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(event_id).state == second_state
 
 
@@ -1202,7 +1202,7 @@ async def test_sensor_unprofiled_data_usage_has_a_tz_aware_last_reset(
         },
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     entity_id = "sensor.testnetwork_unprofiled_data_usage"
     assert hass.states.get(entity_id) is not None, hass.states.async_entity_ids("sensor")
@@ -1231,7 +1231,7 @@ async def test_text_guest_network_name_and_write_only_password(hass, sdk_factory
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     name_id = "text.testnetwork_guest_network_name"
     password_id = "text.testnetwork_guest_network_password"
@@ -1276,10 +1276,10 @@ async def test_unload_entry(hass, sdk_factory) -> None:
     sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.config_entries import ConfigEntryState
 
@@ -1308,7 +1308,7 @@ async def test_device_tracker_reads_connected_state(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass, **client_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1335,7 +1335,7 @@ async def test_network_client_counts_without_client_entities(hass, sdk_factory) 
     sdk = sdk_factory({**default_routes(), "devices.get_devices": devices})
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1365,7 +1365,7 @@ async def test_light_status_light_reads_and_writes(hass, sdk_factory) -> None:
     )
     entry = make_entry(hass, **eero_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1402,7 +1402,7 @@ async def test_number_nightlight_brightness_reads_and_writes(hass, sdk_factory) 
     )
     entry = make_entry(hass, **eero_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1438,7 +1438,7 @@ async def test_update_firmware_reports_installed_version(hass, sdk_factory) -> N
     )
     entry = make_entry(hass, **eero_entry_data())
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     from homeassistant.helpers import entity_registry as er
 
@@ -1530,7 +1530,7 @@ async def test_network_action_buttons_exist_and_call_the_sdk(hass, sdk_factory) 
     )
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     registry = er.async_get(hass)
     for key, method in (("reboot", "reboot_network"), ("run_speed_test", "run_speed_test")):
@@ -1571,7 +1571,7 @@ async def test_setup_copes_with_a_registered_device_that_has_no_model(
     )
 
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert entry.state is ConfigEntryState.LOADED
     assert er.async_get(hass).async_get(entity.entity_id) is not None
@@ -1588,14 +1588,14 @@ async def test_a_flow_token_arriving_while_setup_finishes_still_reloads(
     sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     hass.config_entries.async_reload = AsyncMock()
     entry.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
 
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, "user_token": "FLOW-TOKEN"}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     hass.config_entries.async_reload.assert_awaited_once_with(entry.entry_id)
     entry.mock_state(hass, ConfigEntryState.LOADED)
