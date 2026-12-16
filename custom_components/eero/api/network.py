@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from functools import cached_property
 from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any, cast
 
 from eero.api.security import MLO_MODE_DISABLED, MLO_MODE_MULTI, MLO_MODE_SINGLE
+from eero.exceptions import EeroException
 
+from . import const as api_const
 from .backup_network import EeroBackupNetwork
 from .client import EeroClient
 from .const import (
@@ -60,6 +64,82 @@ def _ids_with_descriptions(block: Any) -> dict[str, str]:
         if isinstance(url, str) and (bare_id := url.rstrip("/").rsplit("/", 1)[-1]):
             labels[bare_id] = str(entry.get("description") or "")
     return labels
+
+
+class EntryNotFound(EeroException):
+    """The network has no DHCP reservation or port forward with that ID."""
+
+
+#: The fields a reservation and a port forward are written with: an update
+#: sends every one of them, so a PUT that replaces the whole entry keeps the
+#: fields the caller did not change.
+RESERVATION_FIELDS = ("description", "ip", "mac", "public_static_ip")
+FORWARD_FIELDS = ("client_port", "description", "enabled", "gateway_port", "ip", "protocol")
+
+
+_MAC_SEPARATORS = str.maketrans("", "", ":-. ")
+_HEX_DIGITS = frozenset("0123456789abcdef")
+_PORT_FIELDS = frozenset({"client_port", "gateway_port"})
+_BOOLEAN_FIELDS = frozenset({"enabled", "public_static_ip"})
+
+
+def canonical_mac(value: str) -> str | None:
+    """A MAC as lowercase, colon-separated pairs, or None when it is not one.
+
+    Only the separators are dropped: anything else that is not a hex digit,
+    or a count other than 12 digits, means it is not a MAC.
+    """
+    digits = value.strip().lower().translate(_MAC_SEPARATORS)
+    if len(digits) != 12 or not set(digits) <= _HEX_DIGITS:
+        return None
+    return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+
+
+def canonical_field(key: str, value: Any) -> Any:
+    """A reservation or forward field in one spelling, for sending and comparing.
+
+    A MAC as lowercase, colon-separated pairs; a protocol in lowercase; an
+    IP address as ipaddress writes it; a port as an int; enabled and
+    public_static_ip as bools, so a stored "8080" or "true" matches a sent
+    8080 or True. Anything that does not parse is kept as it is.
+    """
+    if key in _PORT_FIELDS:
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value)
+        return value
+    if key in _BOOLEAN_FIELDS:
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        if isinstance(value, int) and not isinstance(value, bool) and value in (0, 1):
+            return bool(value)
+        return value
+    if not isinstance(value, str):
+        return value
+    if key == "mac":
+        return canonical_mac(value) or value
+    if key == "protocol":
+        return value.strip().lower()
+    if key == "ip":
+        try:
+            return str(ip_address(value.strip()))
+        except ValueError:
+            return value
+    return value
+
+
+def _same_fields(entry: dict[str, Any], changes: dict[str, Any]) -> bool:
+    """Whether the entry already holds every change, compared in canonical form."""
+    return all(
+        canonical_field(key, entry.get(key)) == canonical_field(key, value)
+        for key, value in changes.items()
+    )
+
+
+def bare_id(url: Any) -> str | None:
+    """The last path segment of an entry's own URL: the ID eero gives it."""
+    if not isinstance(url, str):
+        return None
+    return url.rstrip("/").rsplit("/", 1)[-1] or None
 
 
 def _same_dns_servers(current: list[str], target: list[str]) -> bool:
@@ -621,6 +701,73 @@ class EeroNetwork(EeroResource):
             name=f"{self.url}/reservations/{reservation_id}",
         )
 
+    async def async_update_reservation(
+        self, reservation_id: str, changes: dict[str, Any]
+    ) -> None:
+        """Change fields of a DHCP reservation, then confirm the change by reading it back.
+
+        Read fresh, merged and sent whole: eero-api passes the body through
+        unchanged and the PUT's merge behaviour is not characterised, so
+        every field is sent, not only the changed ones. Nothing is sent when
+        nothing changes. eero-api marks this write as not live-verified; a
+        change that does not read back raises.
+        """
+        reservations = self.api.sdk.reservations
+        await self._async_update_entry(
+            "reservation",
+            reservation_id,
+            changes,
+            RESERVATION_FIELDS,
+            lambda: reservations.get_reservations(self.known_id),
+            lambda url, body: reservations.update_reservation(url, body),
+        )
+
+    async def _async_update_entry(
+        self,
+        kind: str,
+        entry_id: str,
+        changes: dict[str, Any],
+        fields: tuple[str, ...],
+        reader: Callable[[], Awaitable[dict[str, Any]]],
+        writer: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+    ) -> None:
+        """Read-merge-write-confirm one reservation or port forward.
+
+        Raises EntryNotFound, before writing, when no entry has the ID. An
+        entry that is gone when it is read back is a separate error.
+        """
+        name = f"{self.url}/{kind}s"
+
+        async def read() -> dict[str, Any] | None:
+            entries = await self.api.call(reader(), name=name)
+            for entry in entries if isinstance(entries, list) else []:
+                if isinstance(entry, dict) and bare_id(entry.get("url")) == entry_id:
+                    return entry
+            return None
+
+        changes = {key: canonical_field(key, value) for key, value in changes.items()}
+        current = await read()
+        if current is None:
+            raise EntryNotFound(f"No {kind} with ID {entry_id} on this network")
+        if _same_fields(current, changes):
+            return
+        body = {key: current[key] for key in fields if current.get(key) is not None}
+        body.update(changes)
+        await self.api.call(writer(current["url"], body), name=f"{name}/{entry_id}")
+        for attempt in range(api_const.CONFIRM_READS):
+            if attempt:
+                await asyncio.sleep(api_const.CONFIRM_DELAY)
+            stored = await read()
+            if stored is None:
+                raise EeroException(
+                    f"eero accepted the {kind} update but no longer lists {kind} {entry_id}"
+                )
+            if _same_fields(stored, changes):
+                return
+        raise EeroException(
+            f"eero accepted the {kind} update but still reports the old values"
+        )
+
     @property
     def forward_count(self) -> int | None:
         """Number of port forwards, from the daily-tier forwards read."""
@@ -633,6 +780,18 @@ class EeroNetwork(EeroResource):
     def forward_ids(self) -> dict[str, str]:
         """Port forward ID to description, from the daily-tier forwards read."""
         return _ids_with_descriptions(self.data.get("forwards"))
+
+    async def async_update_port_forward(self, forward_id: str, changes: dict[str, Any]) -> None:
+        """Change fields of a port forward; see async_update_reservation."""
+        forwards = self.api.sdk.forwards
+        await self._async_update_entry(
+            "forward",
+            forward_id,
+            changes,
+            FORWARD_FIELDS,
+            lambda: forwards.get_forwards(self.known_id),
+            lambda url, body: forwards.update_forward(url, body),
+        )
 
     async def async_create_port_forward(self, forward_data: dict[str, Any]) -> None:
         """Create a port forward.

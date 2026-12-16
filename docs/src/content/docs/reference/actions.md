@@ -1,21 +1,21 @@
 ---
 title: Actions
-description: Reference for the 11 eero actions, set blocked apps, create and delete DHCP reservations, create and delete port forwards, set custom DNS, and set a device's nickname, type, and profile, or pause or block it, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
+description: Reference for the 13 eero actions, set blocked apps, create, update, and delete DHCP reservations, create, update, and delete port forwards, set custom DNS, and set a device's nickname, type, and profile, or pause or block it, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
 ---
 
-The integration adds 11 actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
+The integration adds 13 actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
 
-The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device` use device, entity, text, select, and boolean selectors.
+The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.update_reservation` and `eero.update_port_forward` use text, number, and boolean selectors. `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device` use device, entity, text, select, and boolean selectors.
 
 ## Common behavior
 
-These rules apply to all 11 actions, except where the sections for the five device actions, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device`, say otherwise: those act on one device and fail when no device matches.
+These rules apply to all 13 actions, except where the sections for the five device actions, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device`, say otherwise: those act on one device and fail when no device matches.
 
 - **Targets.** `target_network` takes one network name or ID, or a list of them. A network matches when its numeric ID or its exact name, which is case-sensitive, equals the value. The nickname and the city shown in the setup flow do not match.
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. `eero.block_device` refreshes both tiers. The other five actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. `eero.block_device` refreshes both tiers. The other seven actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -185,14 +185,14 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Creates a port forward on each matching network. If the daily poll shows a forward with the same IP address, client port, gateway port, and protocol, the integration sends nothing for that network. The port fields accept any integer of 0 or greater, with no upper limit, and the integration does not check that the protocol is `tcp` or `udp`.
+Creates a port forward on each matching network. If the daily poll shows a forward with the same IP address, client port, gateway port, and protocol, the integration sends nothing for that network. The port fields accept 1 to 65535, and the integration does not check that the protocol is `tcp` or `udp`.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
 | `target_network` | List of strings | Yes | None | None (plain input) | Name or ID of each network that gets the forward. |
 | `ip` | String | Yes | None | None (plain input) | The internal IP address to forward to. |
-| `client_port` | Integer, 0 or greater | Yes | None | None (plain input) | The internal port to forward to. |
-| `gateway_port` | Integer, 0 or greater | Yes | None | None (plain input) | The external port to forward from. |
+| `client_port` | Integer, 1 to 65535 | Yes | None | None (plain input) | The internal port to forward to. |
+| `gateway_port` | Integer, 1 to 65535 | Yes | None | None (plain input) | The external port to forward from. |
 | `protocol` | String | Yes | None | None (plain input) | The protocol, such as `tcp` or `udp`. |
 | `description` | String | No | Not sent | None (plain input) | A label for the forward. |
 | `enabled` | Boolean | No | `true` | None (plain input) | Whether the forward is active. |
@@ -232,6 +232,72 @@ data:
 ```
 
 **Errors:** the same two errors as `eero.set_blocked_apps`: `auth_failed` and `api_error`.
+
+## `eero.update_reservation`
+
+<span class="api-tag api-tag--write">write</span>
+
+Changes one DHCP reservation, found by its ID, on each matching network. Fields you leave out keep their value. The integration handles the call in this order:
+
+1. It reads the network's reservations from eero, not from the last daily poll. When no reservation has the ID, nothing is written to that network. A network without the ID is not an error while another targeted network has it; when none has it, the action fails with the not-found error below once every network has been tried.
+2. It sends nothing when the reservation already has every value you gave.
+3. It sends the reservation whole: every field it has, with your changes on top. eero-api passes the body through unchanged, and whether eero's update merges or replaces the entry is not documented, so a field you leave out is sent with its current value.
+4. It reads the reservation back, up to three times, two seconds apart. eero can answer a write it does not apply, and eero-api has not confirmed this write against a live network, so the read-back is what shows the change took. If eero still reports the old values, the network fails with `api_error`.
+5. It refreshes the daily tier.
+
+MAC addresses, IP addresses, protocols, ports, and on/off fields are compared and sent in one form: a MAC address as lowercase pairs separated by colons, such as `00:00:5e:00:53:01`, a protocol in lowercase, an IP address as Python's `ipaddress` writes it, ports as integers, and `public_static_ip` and `enabled` as booleans. A value in another letter case, with other separators, or stored as text therefore counts as the same value. A MAC address must have exactly 12 hex digits, with `:`, `-` or `.` as separators.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | Text | Name or ID of each network that holds the reservation. |
+| `reservation` | String | Yes | None | Text | The reservation's ID, from the `reservations` attribute of the **Reservations** sensor. |
+| `ip` | String | At least one of `ip`, `mac`, `description`, `public_static_ip` | Unchanged | Text | The new reserved IP address. |
+| `mac` | String | | Unchanged | Text | The new MAC address, in any notation. |
+| `description` | String | | Unchanged | Text | The new label. |
+| `public_static_ip` | Boolean | | Unchanged | Boolean | Whether the reservation also gets a public static IP. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.update_reservation
+data:
+  target_network: Home
+  reservation: "1234567"
+  ip: 192.0.2.51
+```
+
+**Errors:**
+
+- `No DHCP reservation with ID <reservation> on <network>.` when the ID is not found on any targeted network. Another network's `api_error` or `auth_failed` is raised instead, when there is one.
+- `api_error` with `eero accepted the reservation update but still reports the old values` when the read-back never shows the change.
+- `api_error` with `eero accepted the reservation update but no longer lists reservation <reservation>` when the reservation is gone on the read-back.
+- `auth_failed`, as for `eero.set_blocked_apps`.
+- A call without any of the four value fields fails validation.
+
+## `eero.update_port_forward`
+
+<span class="api-tag api-tag--write">write</span>
+
+Changes one port forward, found by its ID, in the same way as [`eero.update_reservation`](#eeroupdate_reservation): read fresh, skipped when nothing changes, sent whole, read back, and followed by a daily refresh.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | Text | Name or ID of each network that holds the forward. |
+| `forward` | String | Yes | None | Text | The forward's ID, from the `forwards` attribute of the **Port forwards** sensor. |
+| `ip` | String | At least one of `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled` | Unchanged | Text | The new internal IP address. |
+| `client_port` | Integer, 1 to 65535 | | Unchanged | Number, 1 to 65535 | The new internal port. |
+| `gateway_port` | Integer, 1 to 65535 | | Unchanged | Number, 1 to 65535 | The new external port. |
+| `protocol` | String | | Unchanged | Text | The new protocol, such as `tcp` or `udp`. |
+| `description` | String | | Unchanged | Text | The new label. |
+| `enabled` | Boolean | | Unchanged | Boolean | Whether the forward is active. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.update_port_forward
+data:
+  target_network: Home
+  forward: "7654321"
+  enabled: false
+```
+
+**Errors:** as for `eero.update_reservation`, with these messages: `No port forward with ID <forward> on <network>.` and `eero accepted the forward update but still reports the old values`.
 
 ## `eero.set_custom_dns`
 
@@ -413,6 +479,8 @@ data:
 | `eero.delete_reservation` | `target_network`, `reservation` | `delete_forwards` | Daily | No | No |
 | `eero.create_port_forward` | `target_network`, `ip`, `client_port`, `gateway_port`, `protocol` | `description`, `enabled` (`true`) | Daily | Yes, when the IP, ports, and protocol match | No |
 | `eero.delete_port_forward` | `target_network`, `forward` | None | Daily | No | No |
+| `eero.update_reservation` | `target_network`, `reservation`, and one of `ip`, `mac`, `description`, `public_static_ip` | None | Daily | Yes, when every given value matches | No |
+| `eero.update_port_forward` | `target_network`, `forward`, and one of `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled` | None | Daily | Yes, when every given value matches | No |
 | `eero.set_custom_dns` | `target_network` | `ipv4`, `ipv6`, `automatic` (`false`) | Daily | Yes, per address family, or when already automatic | Yes, a few minutes after the write |
 | `eero.set_device_nickname` | `nickname`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the name matches | No |
 | `eero.set_device_type` | `device_type`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the type matches | No |

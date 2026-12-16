@@ -36,7 +36,7 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.profile import EeroProfile
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
-from .api.network import EeroNetwork
+from .api.network import EeroNetwork, EntryNotFound, canonical_field, canonical_mac
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED,
@@ -73,6 +73,8 @@ from .const import (
     SERVICE_SET_DEVICE_NICKNAME,
     SERVICE_SET_DEVICE_PROFILE,
     SERVICE_SET_DEVICE_TYPE,
+    SERVICE_UPDATE_PORT_FORWARD,
+    SERVICE_UPDATE_RESERVATION,
     TIER_DAILY,
     TIER_FAST,
 )
@@ -97,6 +99,9 @@ SET_BLOCKED_APPS_SCHEMA = vol.Schema(
 
 _TARGET_NETWORK_REQUIRED = {vol.Required(ATTR_TARGET_NETWORK): _TARGETS}
 
+# A TCP/UDP port, as the services.yaml selector allows.
+_PORT = vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))
+
 CREATE_RESERVATION_SCHEMA = vol.Schema(
     {
         **_TARGET_NETWORK_REQUIRED,
@@ -119,8 +124,8 @@ CREATE_PORT_FORWARD_SCHEMA = vol.Schema(
     {
         **_TARGET_NETWORK_REQUIRED,
         vol.Required(ATTR_IP): cv.string,
-        vol.Required(ATTR_CLIENT_PORT): cv.positive_int,
-        vol.Required(ATTR_GATEWAY_PORT): cv.positive_int,
+        vol.Required(ATTR_CLIENT_PORT): _PORT,
+        vol.Required(ATTR_GATEWAY_PORT): _PORT,
         vol.Required(ATTR_PROTOCOL): cv.string,
         vol.Optional(ATTR_DESCRIPTION): cv.string,
         vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
@@ -199,6 +204,51 @@ PAUSE_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_PAUSED): cv.boolean})
 BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
 
 
+def _canonical(key: str) -> Any:
+    """A string field in the one spelling eero stores (see canonical_field)."""
+    return vol.All(cv.string, lambda value: canonical_field(key, value))
+
+
+def _mac(value: Any) -> str:
+    """A MAC in any notation, as lowercase colon-separated pairs; anything else is invalid."""
+    if (mac := canonical_mac(cv.string(value))) is None:
+        raise vol.Invalid("expected a MAC address of 12 hex digits")
+    return mac
+
+
+UPDATE_RESERVATION_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_RESERVATION): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
+            vol.Optional(ATTR_MAC): _mac,
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_PUBLIC_STATIC_IP): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP),
+)
+
+UPDATE_PORT_FORWARD_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_FORWARD): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
+            vol.Optional(ATTR_CLIENT_PORT): _PORT,
+            vol.Optional(ATTR_GATEWAY_PORT): _PORT,
+            vol.Optional(ATTR_PROTOCOL): _canonical(ATTR_PROTOCOL),
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_ENABLED): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(
+        ATTR_IP, ATTR_CLIENT_PORT, ATTR_GATEWAY_PORT, ATTR_PROTOCOL, ATTR_DESCRIPTION, ATTR_ENABLED
+    ),
+)
+
+
 class _ActionFailures:
     """Collect the failures of an action that targets several networks.
 
@@ -270,8 +320,8 @@ async def _async_network_action(
 ) -> None:
     """Run action(network) for every loaded network matching target_network.
 
-    Shared by every reservation/forward/DNS service: all five act on a
-    network directly (not a profile), and all five refresh the daily
+    Shared by every reservation/forward/DNS service: all seven act on a
+    network directly (not a profile), and all seven refresh the daily
     tier afterward, since that is where reservations, forwards and DNS
     mode are read from. A failure on one network does not stop the
     others; the failures are reported together at the end.
@@ -608,6 +658,65 @@ async def _async_block_device(service: ServiceCall) -> None:
     failures.raise_if_any()
 
 
+_RESERVATION_CHANGES = (ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP)
+_FORWARD_CHANGES = (
+    ATTR_IP,
+    ATTR_CLIENT_PORT,
+    ATTR_GATEWAY_PORT,
+    ATTR_PROTOCOL,
+    ATTR_DESCRIPTION,
+    ATTR_ENABLED,
+)
+
+
+async def _async_update_entry(
+    service: ServiceCall,
+    kind: str,
+    update: Callable[[EeroNetwork, str, dict[str, Any]], Awaitable[None]],
+    fields: tuple[str, ...],
+) -> None:
+    """Update the reservation or forward the action names on each targeted network.
+
+    The ID belongs to one network, so a network without it is not an error
+    while another targeted network has it. Only when none has it is the
+    action reported as <kind>_not_found, once the other networks are done,
+    unless one of them failed otherwise.
+    """
+    entry_id = service.data[kind]
+    changes = {key: service.data[key] for key in fields if key in service.data}
+    missing: list[str] = []
+    found = False
+
+    async def action(network: EeroNetwork) -> None:
+        nonlocal found
+        try:
+            await update(network, entry_id, changes)
+        except EntryNotFound:
+            missing.append(network.name or str(network.id))
+        else:
+            found = True
+
+    await _async_network_action(service.hass, service.data[ATTR_TARGET_NETWORK], action)
+    if missing and not found:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=f"{kind}_not_found",
+            translation_placeholders={kind: entry_id, "network": ", ".join(missing)},
+        )
+
+
+async def _async_update_reservation(service: ServiceCall) -> None:
+    await _async_update_entry(
+        service, ATTR_RESERVATION, EeroNetwork.async_update_reservation, _RESERVATION_CHANGES
+    )
+
+
+async def _async_update_port_forward(service: ServiceCall) -> None:
+    await _async_update_entry(
+        service, ATTR_FORWARD, EeroNetwork.async_update_port_forward, _FORWARD_CHANGES
+    )
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -676,4 +785,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_BLOCK_DEVICE,
         _async_block_device,
         schema=BLOCK_DEVICE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_RESERVATION,
+        _async_update_reservation,
+        schema=UPDATE_RESERVATION_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_PORT_FORWARD,
+        _async_update_port_forward,
+        schema=UPDATE_PORT_FORWARD_SCHEMA,
     )
