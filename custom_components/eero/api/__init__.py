@@ -44,7 +44,7 @@ from . import hourly as hourly_tier
 from .account import EeroAccount
 from .const import DEFAULT_REQUEST_TIMEOUT, MAX_PARALLEL_REQUESTS, REDACT_KEYS
 from .throughput import WanTotal, wan_total
-from .util import api_url, gather_in_order, premium_enabled
+from .util import POLL_READ, api_url, gather_in_order, premium_enabled
 
 __all__ = [
     "EeroAPIException",
@@ -130,9 +130,10 @@ class EeroHub:
         self.save_location = save_location
         self.request_timeout = request_timeout or DEFAULT_REQUEST_TIMEOUT
         self.release_notes_cache: dict[str, dict[str, Any] | None] = {}
-        # Reads run in parallel (networks, and the independent reads of
-        # each), but never more than this many requests at once, for the
-        # whole account: eero rate-limits per account.
+        # A poll's reads run in parallel (networks, and the independent
+        # reads of each), but never more than this many requests at once, for
+        # the whole account: eero rate-limits per account. Writes don't wait
+        # behind a poll; see call().
         self._requests = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
 
     # -- session ---------------------------------------------------------
@@ -180,16 +181,32 @@ class EeroHub:
         does not let a caller change it, so the configured timeout can only
         ever shorten that, which is why the option is capped at 30 seconds.
 
-        At most MAX_PARALLEL_REQUESTS calls are in flight at once; the wait
-        for a slot does not count against the timeout.
+        A poll's reads (those gather_in_order runs) hold one of
+        MAX_PARALLEL_REQUESTS slots; the wait for a slot does not count against
+        the timeout. Everything else, a write from an entity or an action and
+        the reads that confirm it, goes out at once, so a switch tapped during
+        a large poll is not queued behind it.
         """
-        async with self._requests:
+        limited = POLL_READ.get()
+        if limited:
+            try:
+                await self._requests.acquire()
+            except BaseException:
+                # Cancelled while queued (a parallel read failed): the request
+                # was never sent, so close it rather than leave it unawaited.
+                if asyncio.iscoroutine(request):
+                    request.close()
+                raise
+        try:
             started = time.monotonic()
             try:
                 async with asyncio.timeout(self.request_timeout):
                     envelope = await request
             finally:
                 _LOGGER.debug("%s took %.2f s", name, time.monotonic() - started)
+        finally:
+            if limited:
+                self._requests.release()
         data = envelope.get("data") if isinstance(envelope, dict) else None
         await self.save_response(response=data, name=name)
         return data

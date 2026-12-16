@@ -92,11 +92,17 @@ async def test_a_parallel_read_failure_is_raised_as_itself() -> None:
         await hub.fetch_daily(NETWORK_ID, {"url": NETWORK_URL}, config)
 
 
-async def test_gather_in_order_runs_every_read_to_the_end() -> None:
+async def test_gather_in_order_cancels_the_rest_after_a_failure() -> None:
+    """The first failure stops the other reads, as a sequence would have."""
     finished: list[str] = []
+    cancelled: list[str] = []
 
-    async def read(name: str, error: Exception | None = None) -> str:
-        await asyncio.sleep(0)
+    async def read(name: str, delay: float, error: Exception | None = None) -> str:
+        try:
+            await asyncio.sleep(delay)
+        except asyncio.CancelledError:
+            cancelled.append(name)
+            raise
         finished.append(name)
         if error is not None:
             raise error
@@ -104,7 +110,61 @@ async def test_gather_in_order_runs_every_read_to_the_end() -> None:
 
     with pytest.raises(KeyError):
         await eero_api.util.gather_in_order(
-            read("a"), read("b", KeyError("b")), read("c", ValueError("c"))
+            read("a", 0), read("b", 0, KeyError("b")), read("c", 10)
         )
-    assert sorted(finished) == ["a", "b", "c"]
-    assert await eero_api.util.gather_in_order(read("x"), read("y")) == ["x", "y"]
+    assert finished == ["a", "b"]
+    assert cancelled == ["c"]
+    assert await eero_api.util.gather_in_order(read("x", 0), read("y", 0)) == ["x", "y"]
+    assert await eero_api.util.gather_in_order() == []
+
+
+async def test_gather_in_order_raises_the_first_failure_in_order() -> None:
+    """Reads that fail together raise the first in argument order."""
+
+    async def fail(error: Exception) -> None:
+        raise error
+
+    with pytest.raises(ValueError):
+        await eero_api.util.gather_in_order(fail(ValueError("1")), fail(KeyError("2")))
+
+
+async def test_an_auth_failure_stops_the_poll_reads() -> None:
+    """An expired session doesn't send the rest of a poll's reads."""
+    routes = daily_routes()
+    routes["blacklist.get_blacklist"] = eero_api.EeroAuthenticationException("expired")
+    sdk = SlowSDK(routes)
+    hub = build_hub(sdk=sdk)
+    profiles = [f"p{index}" for index in range(8)]
+    eeros = [f"e{index}" for index in range(8)]
+    config = eero_api.EeroUpdateConfig(
+        profiles=profiles,
+        eeros=eeros,
+        get_blacklist=True,
+        get_schedules=True,
+        get_connections=True,
+    )
+
+    with pytest.raises(eero_api.EeroAuthenticationException):
+        await hub.fetch_daily(NETWORK_ID, {"url": NETWORK_URL}, config)
+    # The reads already out finish or are cancelled; the queued ones never go.
+    sent = [call for call in sdk.calls if call[0] != "auth"]
+    assert len(sent) <= eero_api.const.MAX_PARALLEL_REQUESTS
+
+
+async def test_a_write_does_not_wait_behind_a_poll() -> None:
+    """A write goes out at once while a poll holds every slot."""
+    sdk = SlowSDK({**daily_routes(), "devices.pause_device": {}}, delay=0.05)
+    hub = build_hub(sdk=sdk)
+    config = eero_api.EeroUpdateConfig(
+        profiles=[f"p{index}" for index in range(8)],
+        get_schedules=True,
+    )
+    poll = asyncio.ensure_future(hub.fetch_daily(NETWORK_ID, {"url": NETWORK_URL}, config))
+    await asyncio.sleep(0.01)
+    assert sdk.in_flight == eero_api.const.MAX_PARALLEL_REQUESTS
+
+    started = asyncio.get_running_loop().time()
+    await hub.call(sdk.devices.pause_device("net", "mac", True), name="pause")
+    assert asyncio.get_running_loop().time() - started < 0.09
+    assert sdk.most_in_flight == eero_api.const.MAX_PARALLEL_REQUESTS + 1
+    await poll

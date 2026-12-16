@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable
+from contextvars import ContextVar
 from typing import Any
 
 from eero.const import API_ENDPOINT
@@ -78,15 +79,37 @@ def premium_enabled(network: dict[str, Any], features: Any) -> bool:
     )
 
 
+# Set for the reads gather_in_order runs: EeroHub.call holds those to the
+# account's cap on requests in flight. A write, and the reads that confirm it,
+# run outside a poll and go out at once.
+POLL_READ: ContextVar[bool] = ContextVar("eero_poll_read", default=False)
+
+
 async def gather_in_order(*reads: Awaitable[Any]) -> list[Any]:
     """Await reads together; return their results in order.
 
-    Every read runs to the end, as one after the other did, and the first
-    failure in argument order is raised, not an ExceptionGroup, so callers
-    keep catching the SDK's own exceptions.
+    The first failure cancels the reads still running, as a sequence of reads
+    would have stopped at it, so an expired session or a rate limit is not
+    answered with a burst of further requests. Of the reads that failed, the
+    first in argument order is raised, not an ExceptionGroup, so callers keep
+    catching the SDK's own exceptions.
     """
-    results = await asyncio.gather(*reads, return_exceptions=True)
-    for result in results:
-        if isinstance(result, BaseException):
-            raise result
-    return results
+    token = POLL_READ.set(True)
+    try:
+        tasks = [asyncio.ensure_future(read) for read in reads]
+    finally:
+        POLL_READ.reset(token)
+    if not tasks:
+        return []
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+    finally:
+        for task in tasks:
+            task.cancel()
+        # Let the cancelled reads finish, and collect every outcome so none
+        # is reported as never retrieved.
+        await asyncio.gather(*tasks, return_exceptions=True)
+    for task in tasks:
+        if not task.cancelled() and (error := task.exception()) is not None:
+            raise error
+    return [task.result() for task in tasks]
