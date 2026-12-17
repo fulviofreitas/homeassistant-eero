@@ -70,6 +70,23 @@ def gate(monkeypatch, module: Any, name: str) -> asyncio.Event:
     return opened
 
 
+async def setup_bounded(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Set the entry up, failing rather than hanging if setup waits for a held read."""
+    async with asyncio.timeout(10):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+def premium_entities(hass: HomeAssistant) -> list[str]:
+    return [
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(
+            er.async_get(hass), hass.config_entries.async_entries(DOMAIN)[0].entry_id
+        )
+        if entry.unique_id.endswith(("-ad_block", "-auto_join_enabled"))
+    ]
+
+
 def entity_id(hass: HomeAssistant, key: str) -> str | None:
     return er.async_get(hass).async_get_entity_id(
         "switch", DOMAIN, f"{NETWORK_ID}-{MAC}-{key}"
@@ -110,8 +127,7 @@ async def test_a_paused_or_blocked_device_never_reads_as_allowed_during_startup(
     hass.bus.async_listen(EVENT_STATE_CHANGED, record)
     entry = make_entry(hass)
 
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await setup_bounded(hass, entry)
 
     # Setup is done and the daily read has not happened.
     assert not opened.is_set()
@@ -177,8 +193,7 @@ async def test_app_events_from_before_startup_are_not_replayed(
         },
     )
 
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await setup_bounded(hass, entry)
     event_id = "event.testnetwork_app_events"
     assert hass.states.get(event_id) is not None
 
@@ -187,3 +202,104 @@ async def test_app_events_from_before_startup_are_not_replayed(
 
     # Event "1" happened before startup: recorded as seen, never fired.
     assert hass.states.get(event_id).state == "unknown"
+
+
+PREMIUM_ENVELOPE = network_envelope(
+    premium_status="active", capabilities={"premium": {"capable": True}}
+)
+
+
+async def test_eero_plus_entities_wait_for_the_entitlements(
+    hass, sdk_factory, monkeypatch
+) -> None:
+    """The envelope says eero Plus, the entitlements say none: no eero Plus entities."""
+    sdk_factory(
+        {
+            "networks.get_network": PREMIUM_ENVELOPE,
+            "entitlements.get_features": {"features": []},
+            "blacklist.get_blacklist": [],
+        }
+    )
+    opened = gate(monkeypatch, daily_tier, "fetch_daily")
+    entry = make_entry(hass)
+
+    await setup_bounded(hass, entry)
+    assert premium_entities(hass) == []
+
+    opened.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert premium_entities(hass) == []
+
+
+async def test_eero_plus_entities_are_added_with_the_entitlements(
+    hass, sdk_factory, monkeypatch
+) -> None:
+    sdk_factory(
+        {
+            "networks.get_network": PREMIUM_ENVELOPE,
+            "entitlements.get_features": {"features": ["adblock"]},
+            "blacklist.get_blacklist": [],
+        }
+    )
+    opened = gate(monkeypatch, daily_tier, "fetch_daily")
+    entry = make_entry(hass)
+
+    await setup_bounded(hass, entry)
+    assert premium_entities(hass) == []
+
+    opened.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "switch.testnetwork_ad_blocking" in premium_entities(hass)
+
+
+async def test_unload_while_the_first_daily_read_runs(
+    hass, sdk_factory, monkeypatch
+) -> None:
+    """Unloading cancels the background read; nothing is left running."""
+    sdk_factory({"blacklist.get_blacklist": []})
+    opened = gate(monkeypatch, daily_tier, "fetch_daily")
+    entry = make_entry(hass)
+    await setup_bounded(hass, entry)
+
+    async with asyncio.timeout(10):
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.state.name == "NOT_LOADED"
+    assert not opened.is_set()
+
+
+async def test_an_auth_failure_in_the_background_starts_reauth(
+    hass, sdk_factory
+) -> None:
+    from custom_components.eero.api import EeroAuthenticationException
+
+    sdk_factory({"blacklist.get_blacklist": EeroAuthenticationException("expired")})
+    entry = make_entry(hass)
+    await setup_bounded(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.state.name == "LOADED"
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_a_rate_limit_in_the_background_fails_only_that_tier(
+    hass, sdk_factory
+) -> None:
+    """A 429 on the first daily read: loaded, no reauth, the daily tier backs off.
+
+    That the 429 also stops the poll's queued reads is tested on the hub, in
+    test_hub_parallel.py, with a fake cloud that tells sent from queued.
+    """
+    from custom_components.eero.api import EeroRateLimitException
+    from custom_components.eero.const import TIER_DAILY
+
+    sdk_factory({"blacklist.get_blacklist": EeroRateLimitException("slow down")})
+    entry = make_entry(hass)
+    await setup_bounded(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.state.name == "LOADED"
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
+    assert not entry.runtime_data.coordinator(TIER_DAILY).last_update_success

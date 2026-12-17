@@ -128,10 +128,17 @@ async def test_gather_in_order_raises_the_first_failure_in_order() -> None:
         await eero_api.util.gather_in_order(fail(ValueError("1")), fail(KeyError("2")))
 
 
-async def test_an_auth_failure_stops_the_poll_reads() -> None:
-    """An expired session doesn't send the rest of a poll's reads."""
+@pytest.mark.parametrize(
+    "error",
+    [
+        eero_api.EeroAuthenticationException("expired"),
+        eero_api.EeroRateLimitException("slow down"),
+    ],
+)
+async def test_a_failure_stops_the_poll_reads(error: Exception) -> None:
+    """An expired session or a 429 doesn't send the rest of a poll's reads."""
     routes = daily_routes()
-    routes["blacklist.get_blacklist"] = eero_api.EeroAuthenticationException("expired")
+    routes["blacklist.get_blacklist"] = error
     sdk = SlowSDK(routes)
     hub = build_hub(sdk=sdk)
     profiles = [f"p{index}" for index in range(8)]
@@ -144,7 +151,7 @@ async def test_an_auth_failure_stops_the_poll_reads() -> None:
         get_connections=True,
     )
 
-    with pytest.raises(eero_api.EeroAuthenticationException):
+    with pytest.raises(type(error)):
         await hub.fetch_daily(NETWORK_ID, {"url": NETWORK_URL}, config)
     # The reads already out finish or are cancelled; the queued ones never go.
     sent = [call for call in sdk.calls if call[0] != "auth"]

@@ -25,7 +25,7 @@ Buttons, selects, switches, and text entities have the `config` category. Binary
 | --- | --- | --- | --- | --- | --- |
 | Reboot | `button.home_reboot` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--reboot">restarts mesh</span> | Restart device class. Reboots every eero on the network. The integration does not request a refresh after you press it. |
 | Run Speed Test | `button.home_run_speed_test` | none | fast | <span class="api-tag api-tag--write">write</span> | Starts a speed test. The result appears in Download Speed and Upload Speed on a later poll. The integration does not request a refresh. |
-| Run Internet Backup Test | `button.home_run_internet_backup_test` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--plus">eero Plus</span> | Checks the backup internet connection. Appears on the next fast poll after you gain eero Plus. The integration does not request a refresh. |
+| Run Internet Backup Test | `button.home_run_internet_backup_test` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--plus">eero Plus</span> | Checks the backup internet connection. Appears on the next daily poll after you gain eero Plus, or on the next fast poll when the entitlements can't be read. The integration does not request a refresh. |
 
 :::caution[Restarts the mesh]
 Pressing **Reboot** reboots every eero on the network by design. Devices lose their connection while the eeros restart.

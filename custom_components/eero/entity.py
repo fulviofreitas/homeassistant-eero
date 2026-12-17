@@ -131,13 +131,19 @@ def build_entities[EntityT: "EeroEntity[Any]"](
 ) -> list[EntityT]:
     """Create an entity for every description each configured resource supports."""
     entities: list[EntityT] = []
+    # eero Plus is decided by the entitlements the daily tier reads. Before
+    # its first read, premium_enabled could only guess from premium_status,
+    # so eero Plus entities wait for it; the daily listener adds them.
+    daily_read = runtime.coordinator(TIER_DAILY).data is not None
     for network in runtime.account.networks:
         if network.id not in runtime.networks:
             continue
         activity = runtime.activity.get(network.known_id, {})
         for kind, resource in iter_resources(runtime, network, kinds):
             for description in descriptions:
-                if description.premium_type and not network.premium_enabled:
+                if description.premium_type and not (
+                    daily_read and network.premium_enabled
+                ):
                     continue
                 if description.activity_type and description.key not in activity.get(
                     ACTIVITY_KEYS.get(kind, ""), []
@@ -195,8 +201,9 @@ def async_setup_platform_entities[EntityT: "EeroEntity[Any]"](
 
     Wired to the fast tier, which is what reports clients (and profiles),
     and to the daily tier: setup waits only for the fast tier, so an entity
-    that needs a daily-tier value (requires_value, check_support) is added
-    when that tier's first read arrives. Until then a restored entity of
+    that needs a daily-tier value (requires_value, check_support, or eero
+    Plus, from the entitlements) is added when that tier's first read
+    arrives. Until then a restored entity of
     that kind stays unavailable; it never reports a guessed state.
     """
     runtime = config_entry.runtime_data

@@ -24,6 +24,8 @@ from .entity import (
     EeroEntityDescription,
     async_setup_platform_entities,
 )
+
+
 @dataclass(frozen=True, kw_only=True)
 class EeroUpdateEntityDescription(EeroEntityDescription, UpdateEntityDescription):
     """Class to describe an Eero update entity."""

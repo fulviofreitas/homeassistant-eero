@@ -107,7 +107,7 @@ While a tier is failing, its entities are unavailable. They recover on the next 
 
 - **Clients:** with the exclude filter, a client that joins the network gets its entities on the next fast poll, without a reload. With the include filter, only the clients you selected get entities.
 - **eero ports:** a new port appears after the next daily poll, or after a daily refresh that a write triggers.
-- **eero Plus:** when a network becomes entitled to eero Plus, the entities that the integration adds on each fast poll appear without a reload. The Run Internet Backup Test button appears on the next fast poll too.
+- **eero Plus:** when a network becomes entitled to eero Plus, its eero Plus entities appear without a reload, on the next daily poll, which reads the entitlements. When the entitlements can't be read, the integration goes by the network's eero Plus status instead, and they appear on the next fast poll. After a restart, eero Plus entities are added once the daily tier's first read arrives.
 
 ## Next steps
 
