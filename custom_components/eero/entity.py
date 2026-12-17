@@ -19,6 +19,7 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.eero import EeroDevice
 from .api.network import EeroEntityResource, EeroNetwork
+from .api.profile import EeroProfile
 from .api.resource import EeroResource
 from .const import (
     CONF_ACTIVITY_CLIENTS,
@@ -254,14 +255,34 @@ def async_rename_client_device(
     gave the device in Home Assistant is kept, and a client that has no
     device (one the client filter leaves out) is skipped.
     """
+    renamed = EeroClient(client.api, client.network, {**client.data, "nickname": nickname})
+    _async_rename_device(hass, runtime, renamed)
+
+
+@callback
+def async_rename_profile_device(
+    hass: HomeAssistant, runtime: EeroRuntime, profile: EeroProfile, name: str
+) -> None:
+    """Give a profile's device its new name; see async_rename_client_device.
+
+    A profile that is not configured as entities has no device, and is skipped.
+    """
+    renamed = EeroProfile(profile.api, profile.network, {**profile.data, "name": name})
+    _async_rename_device(hass, runtime, renamed)
+
+
+@callback
+def _async_rename_device(
+    hass: HomeAssistant, runtime: EeroRuntime, renamed: EeroClient | EeroProfile
+) -> None:
+    """Rename renamed's device to the name it now makes, unless the user named it."""
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier(
-        (DOMAIN, client.known_id), runtime.entry.entry_id
+        (DOMAIN, renamed.known_id), runtime.entry.entry_id
     )
     if device is None or device.name_by_user:
         return
-    renamed = EeroClient(client.api, client.network, {**client.data, "nickname": nickname})
-    name = resource_device_name(runtime, client.network, renamed)
+    name = resource_device_name(runtime, renamed.network, renamed)
     if name and name != device.name:
         registry.async_update_device(device.id, name=name)
 

@@ -8,7 +8,7 @@ below are what eero would answer at the time of the action.
 from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import pytest
 
@@ -395,14 +395,33 @@ def _second_only(args, _kwargs) -> list:
     return [{"url": f"/2.2/networks/{SECOND_ID}/profiles/333", "name": "Teens", "devices": []}]
 
 
-async def test_an_unreadable_network_does_not_stop_the_profile_search(
+async def test_an_unreadable_network_does_not_stop_a_search_by_id(
     hass, sdk_factory
 ) -> None:
     sdk = await _two_networks(hass, sdk_factory, _second_only)
 
-    await call(hass, "rename_profile", profile="Teens", name="Teenagers")
+    await call(hass, "rename_profile", profile="333", name="Teenagers")
 
     assert writes(sdk) == [("rename_profile", (SECOND_ID, "333", "Teenagers"), {})]
+
+
+@pytest.mark.parametrize("service", ["rename_profile", "delete_profile"])
+async def test_an_unreadable_network_stops_a_search_by_name(
+    hass, sdk_factory, service
+) -> None:
+    """The unread network may have a Teens too: acting on the other is a guess.
+
+    Read, both networks would have a Teens, and the name would be refused as
+    ambiguous; one read failing must not turn that into a write on the other.
+    """
+    sdk = await _two_networks(hass, sdk_factory, _second_only)
+    fields = {"name": "Teenagers"} if service == "rename_profile" else {}
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, service, profile="Teens", **fields)
+
+    assert raised.value.translation_key == "api_error"
+    assert writes(sdk) == []
 
 
 async def test_with_no_match_the_unreadable_network_is_reported(hass, sdk_factory) -> None:
@@ -489,6 +508,143 @@ async def test_a_pause_named_bedtime_on_other_days_can_be_deleted(hass, sdk) -> 
     await call(hass, "delete_schedule", profile="Kids", schedule="Bedtime")
 
     assert writes(sdk) == [("delete_schedule", (other,), {})]
+
+
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+BEDTIME = {
+    **HOMEWORK,
+    "url": f"{KIDS_URL}/schedules/s9",
+    "name": "Bedtime",
+    "days": WEEKDAYS,
+    "start": "21:00",
+    "end": "07:00",
+}
+
+
+@pytest.mark.parametrize(
+    "change", [{"name": "Lights out"}, {"days": ["friday", "saturday", "sunday"]}]
+)
+async def test_the_bedtime_pause_keeps_its_name_and_days(hass, sdk, change) -> None:
+    """Renamed or moved, the Bedtime entities would lose it and make another."""
+    sdk.set_route("schedule.get_schedules", [HOMEWORK, BEDTIME])
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "update_schedule", profile="Kids", schedule="s9", **change)
+
+    assert raised.value.translation_key == "schedule_bedtime_fixed"
+    assert writes(sdk) == []
+
+
+async def test_the_bedtime_pause_times_can_change(hass, sdk) -> None:
+    sdk.set_route("schedule.get_schedules", [HOMEWORK, BEDTIME])
+
+    await call(
+        hass,
+        "update_schedule",
+        profile="Kids",
+        schedule="Bedtime",
+        name="bedtime",
+        days=list(reversed(WEEKDAYS)),
+        start="21:30",
+    )
+
+    assert writes(sdk) == [
+        (
+            "update_schedule",
+            (BEDTIME,),
+            {"name": "bedtime", "days": list(reversed(WEEKDAYS)), "start": "21:30"},
+        )
+    ]
+
+
+async def test_a_second_bedtime_is_refused(hass, sdk) -> None:
+    """On create, and on an update that would make Homework a Bedtime."""
+    sdk.set_route("schedule.get_schedules", [HOMEWORK, BEDTIME])
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(
+            hass,
+            "create_schedule",
+            profile="Kids",
+            name="Bedtime",
+            days=[day.lower() for day in WEEKDAYS],
+            start="22:00",
+            end="06:00",
+        )
+    assert raised.value.translation_key == "schedule_bedtime_exists"
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(
+            hass,
+            "update_schedule",
+            profile="Kids",
+            schedule="Homework",
+            name="Bedtime",
+            days=WEEKDAYS,
+        )
+    assert raised.value.translation_key == "schedule_bedtime_exists"
+    assert writes(sdk) == []
+
+
+async def test_creating_the_existing_bedtime_again_is_no_second_one(hass, sdk) -> None:
+    """The same name, days and times is that pause: nothing to refuse or send."""
+    sdk.set_route("schedule.get_schedules", [HOMEWORK, BEDTIME])
+
+    await call(
+        hass,
+        "create_schedule",
+        profile="Kids",
+        name="Bedtime",
+        days=WEEKDAYS,
+        start="21:00",
+        end="07:00",
+    )
+
+    assert writes(sdk) == []
+
+
+async def test_a_pause_time_with_seconds_is_refused(hass, sdk) -> None:
+    """eero keeps HH:MM: 16:00:00 to 16:00:30 would have been no pause at all."""
+    with pytest.raises(Exception, match="minute"):
+        await call(
+            hass,
+            "create_schedule",
+            profile="Kids",
+            name="Blink",
+            days=["monday"],
+            start="16:00:00",
+            end="16:00:30",
+        )
+    # The time selector always sends ":00" seconds: that is fine.
+    await call(
+        hass,
+        "create_schedule",
+        profile="Kids",
+        name="Chores",
+        days=["monday"],
+        start="10:00:00",
+        end="11:00:00",
+    )
+    assert writes(sdk)[0][2]["start"] == "10:00"
+
+
+async def test_renaming_a_configured_profile_renames_its_device(hass, sdk) -> None:
+    """The device follows at once, but a name the user gave it is kept."""
+    registry = dr.async_get(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    (device,) = [
+        device
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if (device.name or "").endswith("Kids")
+    ]
+
+    await call(hass, "rename_profile", profile="Kids", name="Children")
+    assert registry.async_get(device.id).name == device.name.replace("Kids", "Children")
+
+    registry.async_update_device(device.id, name_by_user="My kids")
+    await call(hass, "rename_profile", profile="111", name="Little ones")
+    assert registry.async_get(device.id).name == device.name.replace("Kids", "Children")
+    assert registry.async_get(device.id).name_by_user == "My kids"
 
 
 async def test_a_rename_to_another_profiles_name_is_refused(hass, sdk) -> None:

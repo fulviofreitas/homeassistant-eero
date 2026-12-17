@@ -15,7 +15,7 @@ These rules apply to all 19 actions, except where the sections for the five devi
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and the three profile actions refresh the fast tier. `eero.block_device` refreshes both tiers. The other ten actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and the three profile actions refresh the fast tier. `eero.block_device` refreshes both tiers. The other ten actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value, and `eero.rename_profile`, which skips it when the profile already has the name. An action that fails before it writes anything, such as one that finds no profile, doesn't refresh. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -476,10 +476,14 @@ The six actions below act on one profile, found by its name or its ID, except `e
 
 - **Finding the profile.** The integration reads the profiles of every matching network from eero, not from the last poll, so it finds any profile, including profiles that are not selected in the resources step. An ID match wins. Otherwise the name is compared without regard to case or surrounding spaces. `target_network` is optional and defaults to every network.
 - **No guessing.** When no profile matches, or more than one does, the action fails without writing. Two profiles, or two pauses of one profile, can share a name; give the ID or a `target_network` instead.
-- **Unreadable networks.** A network whose profiles cannot be read does not stop the search on the others. Its error is raised only when no profile matched.
+- **Unreadable networks.** A network whose profiles cannot be read doesn't stop a search by ID, since IDs are unique. A search by name fails with that network's error instead: the unread network could have a profile of that name too, and acting on the one found would be a guess.
 - **Refresh.** The three scheduled pause actions refresh the daily tier, where scheduled pauses are read. The three profile actions refresh the fast tier.
 
-A scheduled pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the profile's Bedtime entities show and change. `eero.update_schedule` can change it too, but `eero.delete_schedule` refuses it: turn it off with the profile's **Bedtime** switch instead.
+A scheduled pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the profile's Bedtime entities show and change. They find it by that name and those days, so:
+
+- `eero.update_schedule` can change its times and turn it on or off, but refuses a new name or other days.
+- `eero.delete_schedule` refuses it: turn it off with the profile's **Bedtime** switch instead.
+- `eero.create_schedule` and `eero.update_schedule` refuse a second Bedtime pause on the same days.
 
 ## `eero.create_schedule`
 
@@ -492,7 +496,7 @@ Adds a scheduled pause to a profile: every device in the profile loses internet 
 | `profile` | String | Yes | None | Text | The profile's name or ID. |
 | `name` | String, at least one character | Yes | None | Text | The pause's name. |
 | `days` | List of weekdays | Yes | None | Select, multiple | One or more of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday`, in any case. |
-| `start` | Time | Yes | None | Time | When the pause starts, such as `"16:00"`. |
+| `start` | Time | Yes | None | Time | When the pause starts, such as `"16:00"`. eero keeps pause times to the minute, so a time with seconds other than `:00` is refused. |
 | `end` | Time | Yes | None | Time | When the pause ends. |
 | `enabled` | Boolean | No | `true` | Boolean | Whether the pause is active. |
 | `target_network` | List of strings | No | All networks | Text | Name or ID of each network to look for the profile on. |
@@ -512,7 +516,8 @@ data:
 - `No eero profile matches <profile>.` when no profile matches.
 - `<count> eero profiles are named <profile>; give the profile's ID, or rename one in the eero app.` when more than one profile matches.
 - `A scheduled pause can't start and end at the same time (<time>).` when `start` and `end` are equal.
-- `auth_failed` and `api_error`, as for `eero.set_blocked_apps`.
+- `The profile <profile> already has a Bedtime pause on these days, which the Bedtime entities control. Change that one instead, or give this pause another name.` when the pause would be a second Bedtime pause.
+- `auth_failed` and `api_error`, as for `eero.set_blocked_apps`. A network whose profiles can't be read fails a search by name with `api_error`.
 
 ## `eero.update_schedule`
 
@@ -539,6 +544,7 @@ data:
 
 - `The profile <profile> has no scheduled pause <schedule>.` when no pause matches.
 - `<count> scheduled pauses of the profile <profile> match <schedule>; give the pause's ID.` when more than one pause has the name.
+- `This pause is the Bedtime of the profile <profile>, and the Bedtime entities find it by its name and days. Change its times, or turn it on or off, instead.` when the change renames a Bedtime pause or moves it to other days.
 
 The start-and-end check applies to the pause as it would be after the change.
 
@@ -585,7 +591,7 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Renames a profile. Nothing is sent when the profile already has the name. A name another profile on the network already has, in any case, is refused, so that profiles can still be told apart by name. The profile's entities keep their entity IDs; its device name in Home Assistant follows after the integration reloads.
+Renames a profile. Nothing is sent when the profile already has the name. A name another profile on the network already has, in any case, is refused, so that profiles can still be told apart by name. The profile's entities keep their entity IDs. When the profile is selected in the integration's options, its device in Home Assistant takes the new name at once, unless you renamed the device yourself.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -606,7 +612,7 @@ data:
 
 <span class="api-tag api-tag--write">write</span>
 
-Deletes a profile. Its devices are left in no profile, and its scheduled pauses are deleted with it. A profile that is selected in the integration's options is refused, so that no entity or poll still points at it: remove it from the options first.
+Deletes a profile. What eero does with the profile's devices and scheduled pauses hasn't been checked on a live network: eero-api has only confirmed deleting a profile with no devices. A profile that is selected in the integration's options is refused, so that no entity or poll still points at it: remove it from the options first.
 
 | Field | Type | Required | Default | Selector | Description |
 | --- | --- | --- | --- | --- | --- |
