@@ -11,6 +11,25 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.6.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.5.0...v2.6.0) (2026-12-17)
+
+
+### Features
+
+* **services:** manage profiles and scheduled pauses ([#72](https://github.com/fulviofreitas/homeassistant-eero/issues/72)) ([87cd017](https://github.com/fulviofreitas/homeassistant-eero/commit/87cd017be39de11e45f88cbc2b1fe0bd595cd903))
+* **services:** move, pause or block any device ([#66](https://github.com/fulviofreitas/homeassistant-eero/issues/66)) ([e1b8e1f](https://github.com/fulviofreitas/homeassistant-eero/commit/e1b8e1f3ce178cdc5c91b045b1663b3424b6989e))
+* **services:** update a DHCP reservation or port forward ([#67](https://github.com/fulviofreitas/homeassistant-eero/issues/67)) ([d4ca0ee](https://github.com/fulviofreitas/homeassistant-eero/commit/d4ca0ee0a39fb652f7a4d4e0141016a098ef9fe9))
+
+
+### Bug Fixes
+
+* follow-ups from the reviews of [#66](https://github.com/fulviofreitas/homeassistant-eero/issues/66), [#71](https://github.com/fulviofreitas/homeassistant-eero/issues/71) and [#72](https://github.com/fulviofreitas/homeassistant-eero/issues/72) ([#74](https://github.com/fulviofreitas/homeassistant-eero/issues/74)) ([28d5267](https://github.com/fulviofreitas/homeassistant-eero/commit/28d5267084a1c9c6fd72314bda7fb7b42947e195))
+
+
+### Performance
+
+* **setup:** don't hold up startup for the hourly and daily tiers ([#71](https://github.com/fulviofreitas/homeassistant-eero/issues/71)) ([550c90e](https://github.com/fulviofreitas/homeassistant-eero/commit/550c90ed31fd0795c42bea6b4081889cb5442c71))
+
 ## [2.5.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.4.1...v2.5.0) (2026-12-08)
 
 
