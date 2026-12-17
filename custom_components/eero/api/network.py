@@ -1434,8 +1434,9 @@ class EeroNetwork(EeroResource):
     async def async_read_profiles(self) -> list[EeroProfile]:
         """Read every profile of the network now, each with its device list.
 
-        Used to confirm a profile move: the fast tier's copy is only as fresh
-        as its last poll, and only read on a network with a profile configured.
+        Used to confirm a profile move, and by actions that find a profile by
+        name: the fast tier's copy is only as fresh as its last poll, and only
+        read on a network with a profile configured.
         """
         profiles = await self.api.call(
             self.api.sdk.profiles.get_profiles(self.known_id), name=f"{self.url}/profiles"
@@ -1453,6 +1454,13 @@ class EeroNetwork(EeroResource):
             EeroProfile(self.api, self, profile)
             for profile in self.data.get("profiles", {}).get("data", [])
         ]
+
+    async def async_create_profile(self, name: str) -> None:
+        """Create an empty profile."""
+        await self.api.call(
+            self.api.sdk.profiles.create_profile(self.known_id, name),
+            name=f"{self.url}/profiles",
+        )
 
     @cached_property
     def resources(

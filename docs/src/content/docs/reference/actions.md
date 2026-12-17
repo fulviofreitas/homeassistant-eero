@@ -1,21 +1,21 @@
 ---
 title: Actions
-description: Reference for the 13 eero actions, set blocked apps, create, update, and delete DHCP reservations, create, update, and delete port forwards, set custom DNS, and set a device's nickname, type, and profile, or pause or block it, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
+description: Reference for the 19 eero actions, set blocked apps, create, update, and delete DHCP reservations, create, update, and delete port forwards, set custom DNS, set a device's nickname, type, and profile, or pause or block it, and manage profiles and their scheduled pauses, with every field, its type and default, a complete YAML example, skip and refresh behavior, and the exact error messages.
 ---
 
-The integration adds 13 actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
+The integration adds 19 actions in the `eero` domain. Each action is available as soon as the integration is installed. Each one runs on every loaded config entry, and skips an entry that is not loaded. Use them in automations, scripts, or **Developer tools** > **Actions**.
 
-The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.update_reservation` and `eero.update_port_forward` use text, number, and boolean selectors. `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device` use device, entity, text, select, and boolean selectors.
+The field descriptions below come from the integration's `services.yaml` and `strings.json`. The first six actions define no selectors, so the UI shows plain text inputs for their fields. `eero.update_reservation` and `eero.update_port_forward` use text, number, and boolean selectors. `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device` use device, entity, text, select, and boolean selectors. The six profile and scheduled pause actions use text, select, time, and boolean selectors.
 
 ## Common behavior
 
-These rules apply to all 13 actions, except where the sections for the five device actions, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device`, say otherwise: those act on one device and fail when no device matches.
+These rules apply to all 19 actions, except where the sections for the five device actions, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and `eero.block_device`, and [Profiles and scheduled pauses](#profiles-and-scheduled-pauses), say otherwise: those act on one device or profile, and fail when none matches.
 
 - **Targets.** `target_network` takes one network name or ID, or a list of them. A network matches when its numeric ID or its exact name, which is case-sensitive, equals the value. The nickname and the city shown in the setup flow do not match.
 - **Empty list.** An empty list passes validation and matches every network. This also applies to fields marked required. Do not rely on an empty list to target a specific network.
 - **No match.** A value that matches no network does nothing and does not raise an error. The action still requests a refresh.
 - **Partial failures.** Each target is tried, even when an earlier target fails. When every target has finished, the action raises one error. If any target had an expired session, the error is `auth_failed`, and the integration starts re-authentication. Otherwise the error is `api_error`, and its text joins the individual error messages with `; `.
-- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, and `eero.pause_device` refresh the fast tier. `eero.block_device` refreshes both tiers. The other seven actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
+- **Refresh.** `eero.set_blocked_apps`, `eero.set_device_nickname`, `eero.set_device_type`, `eero.set_device_profile`, `eero.pause_device`, and the three profile actions refresh the fast tier. `eero.block_device` refreshes both tiers. The other ten actions refresh the daily tier. The refresh runs even when nothing was sent, except for the five device actions, which skip it when the device already has the value. The **DNS mode** sensor and the **Local DNS Caching** switch read the fast tier, so after `eero.set_custom_dns` they update on the next fast poll.
 - **Return data.** No action returns data.
 - **Retries.** Home Assistant does not retry a failed action. Do not retry a write in a loop or on a schedule.
 
@@ -470,6 +470,157 @@ data:
   blocked: true
 ```
 
+## Profiles and scheduled pauses
+
+The six actions below act on one profile, found by its name or its ID, except `eero.create_profile`, which acts on each matching network. These rules apply to all six:
+
+- **Finding the profile.** The integration reads the profiles of every matching network from eero, not from the last poll, so it finds any profile, including profiles that are not selected in the resources step. An ID match wins. Otherwise the name is compared without regard to case or surrounding spaces. `target_network` is optional and defaults to every network.
+- **No guessing.** When no profile matches, or more than one does, the action fails without writing. Two profiles, or two pauses of one profile, can share a name; give the ID or a `target_network` instead.
+- **Unreadable networks.** A network whose profiles cannot be read does not stop the search on the others. Its error is raised only when no profile matched.
+- **Refresh.** The three scheduled pause actions refresh the daily tier, where scheduled pauses are read. The three profile actions refresh the fast tier.
+
+A scheduled pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the profile's Bedtime entities show and change. `eero.update_schedule` can change it too, but `eero.delete_schedule` refuses it: turn it off with the profile's **Bedtime** switch instead.
+
+## `eero.create_schedule`
+
+<span class="api-tag api-tag--write">write</span>
+
+Adds a scheduled pause to a profile: every device in the profile loses internet access on the given days between `start` and `end`. The integration reads the profile's pauses first. When one already has the same name, days, and times, it sends nothing, or, if that pause's enabled state differs from `enabled`, changes only that. The name is compared without regard to case, and the days in any order. A day given twice counts once.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `name` | String, at least one character | Yes | None | Text | The pause's name. |
+| `days` | List of weekdays | Yes | None | Select, multiple | One or more of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday`, in any case. |
+| `start` | Time | Yes | None | Time | When the pause starts, such as `"16:00"`. |
+| `end` | Time | Yes | None | Time | When the pause ends. |
+| `enabled` | Boolean | No | `true` | Boolean | Whether the pause is active. |
+| `target_network` | List of strings | No | All networks | Text | Name or ID of each network to look for the profile on. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.create_schedule
+data:
+  profile: Kids
+  name: Homework
+  days: [monday, tuesday, wednesday, thursday]
+  start: "16:00"
+  end: "18:00"
+```
+
+**Errors:**
+
+- `No eero profile matches <profile>.` when no profile matches.
+- `<count> eero profiles are named <profile>; give the profile's ID, or rename one in the eero app.` when more than one profile matches.
+- `A scheduled pause can't start and end at the same time (<time>).` when `start` and `end` are equal.
+- `auth_failed` and `api_error`, as for `eero.set_blocked_apps`.
+
+## `eero.update_schedule`
+
+<span class="api-tag api-tag--write">write</span>
+
+Changes a scheduled pause, found by its ID or its name. eero replaces the whole pause on every change, so eero-api reads it again and sends all of its fields; a field you leave out keeps its value. That read and the write are not one step, so a change made in the eero app at the same moment can be overwritten. Nothing is sent when nothing changes.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `schedule` | String | Yes | None | Text | The pause's ID or name, from the `schedules` attribute of the profile's **Scheduled pauses** sensor, which is disabled by default. |
+| `name`, `days`, `start`, `end`, `enabled` | As for `eero.create_schedule` | At least one | Unchanged | As for `eero.create_schedule` | The new values. |
+| `target_network` | List of strings | No | All networks | Text | As for `eero.create_schedule`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.update_schedule
+data:
+  profile: Kids
+  schedule: Homework
+  end: "18:30"
+```
+
+**Errors:** the errors of `eero.create_schedule`, and:
+
+- `The profile <profile> has no scheduled pause <schedule>.` when no pause matches.
+- `<count> scheduled pauses of the profile <profile> match <schedule>; give the pause's ID.` when more than one pause has the name.
+
+The start-and-end check applies to the pause as it would be after the change.
+
+## `eero.delete_schedule`
+
+<span class="api-tag api-tag--write">write</span>
+
+Deletes a scheduled pause, found as for `eero.update_schedule`, with the same errors. A profile's Bedtime pause is refused with `This pause is the Bedtime of the profile <profile>. Turn it off with the profile's Bedtime switch instead of deleting it.`
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `schedule` | String | Yes | None | Text | The pause's ID or name. |
+| `target_network` | List of strings | No | All networks | Text | As for `eero.create_schedule`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.delete_schedule
+data:
+  profile: Kids
+  schedule: Homework
+```
+
+## `eero.create_profile`
+
+<span class="api-tag api-tag--write">write</span>
+
+Creates an empty profile on each matching network. The integration reads the network's profiles first, and sends nothing to a network that already has a profile of that name, in any case. To get entities for the new profile, select it in the integration's options. The actions on this page work on it right away.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `target_network` | List of strings | Yes | None | Text | Name or ID of each network that gets the profile. |
+| `name` | String, at least one character | Yes | None | Text | The profile's name. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.create_profile
+data:
+  target_network: Home
+  name: Guests
+```
+
+**Errors:** `auth_failed` and `api_error`, as for `eero.set_blocked_apps`.
+
+## `eero.rename_profile`
+
+<span class="api-tag api-tag--write">write</span>
+
+Renames a profile. Nothing is sent when the profile already has the name. A name another profile on the network already has, in any case, is refused, so that profiles can still be told apart by name. The profile's entities keep their entity IDs; its device name in Home Assistant follows after the integration reloads.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `name` | String, at least one character | Yes | None | Text | The new name. |
+| `target_network` | List of strings | No | All networks | Text | As for `eero.create_schedule`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.rename_profile
+data:
+  profile: Kids
+  name: Teens
+```
+
+**Errors:** the profile errors of `eero.create_schedule`, and `Another eero profile on this network is already named <name>.`
+
+## `eero.delete_profile`
+
+<span class="api-tag api-tag--write">write</span>
+
+Deletes a profile. Its devices are left in no profile, and its scheduled pauses are deleted with it. A profile that is selected in the integration's options is refused, so that no entity or poll still points at it: remove it from the options first.
+
+| Field | Type | Required | Default | Selector | Description |
+| --- | --- | --- | --- | --- | --- |
+| `profile` | String | Yes | None | Text | The profile's name or ID. |
+| `target_network` | List of strings | No | All networks | Text | As for `eero.create_schedule`. |
+
+```yaml title="Developer tools > Actions (YAML mode)"
+action: eero.delete_profile
+data:
+  profile: Guests
+```
+
+**Errors:** the profile errors of `eero.create_schedule`, and `The profile <profile> is configured in the integration's options. Remove it there first, then delete it.` for a selected profile.
+
 ## Summary
 
 | Action | Required fields | Optional fields (default) | Refresh | Skips when identical | Restarts mesh |
@@ -487,5 +638,11 @@ data:
 | `eero.set_device_profile` | `profile`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the device is already in the profile | No |
 | `eero.pause_device` | `paused`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast | Yes, when the state matches | No |
 | `eero.block_device` | `blocked`, and one of `mac`, `ip`, `device_id`, `entity_id` | `target_network` (all networks) | Fast and daily | Yes, when the block list read from eero matches | No |
+| `eero.create_schedule` | `profile`, `name`, `days`, `start`, `end` | `enabled` (`true`), `target_network` (all networks) | Daily | Yes, when the name, days, and times match | No |
+| `eero.update_schedule` | `profile`, `schedule`, and one of `name`, `days`, `start`, `end`, `enabled` | `target_network` (all networks) | Daily | Yes, when nothing changes | No |
+| `eero.delete_schedule` | `profile`, `schedule` | `target_network` (all networks) | Daily | No | No |
+| `eero.create_profile` | `target_network`, `name` | None | Fast | Yes, when the network has a profile of that name | No |
+| `eero.rename_profile` | `profile`, `name` | `target_network` (all networks) | Fast | Yes, when the name matches | No |
+| `eero.delete_profile` | `profile` | `target_network` (all networks) | Fast | No | No |
 
 The integration does not confirm whether reservation or port forward writes restart the mesh, so those actions carry only the write tag.

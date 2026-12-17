@@ -51,6 +51,8 @@ Rules:
 4. Blocking a device, pausing a profile or device, the network Reboot button, the eero Reboot
    button, and the firmware update install all disconnect clients or restart eeros. Ask the
    user before you add them to an automation.
+   eero.delete_profile and the scheduled pause writes (eero.create_schedule, update_schedule,
+   delete_schedule) change when devices lose internet access. Ask the user before you call them.
 5. Writes that might restart the mesh are Band Steering, UPnP, WPA3, IPv6 Enabled, Power
    saving, 802.11r fast transition, and MLO mode. Ask the user before you automate them.
 6. The eero API can accept a content filter write without applying it, and eero-api logs a

@@ -26,6 +26,7 @@ A profile has no status, IP address, or signal entities. See [Entities overview]
 | --- | --- | --- | --- | --- | --- |
 | Connected Clients | `sensor.home_kids_connected_clients` | `clients` | fast | none | Unit `clients`, measurement. The `clients` attribute lists the sorted names of the profile's connected devices. Diagnostic. |
 | Last Active | `sensor.home_kids_last_active` | none | fast | none | Device class `timestamp`. The most recent last-active time of the profile's devices. Diagnostic. |
+| Scheduled pauses | `sensor.home_kids_scheduled_pauses` | `schedules` | daily | <span class="api-tag api-tag--disabled">disabled by default</span> | Unit `pauses`, measurement. How many scheduled pauses the profile has, Bedtime included. The `schedules` attribute lists each pause with `id`, `name`, `days`, `start`, `end`, and `enabled`; it is not written to the recorder's history. Unknown until the daily tier has read the profile's pauses. Diagnostic. Change the pauses with the [scheduled pause actions](/reference/actions/#profiles-and-scheduled-pauses). |
 
 ### Activity sensors
 
