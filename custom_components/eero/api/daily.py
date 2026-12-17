@@ -241,6 +241,9 @@ async def _read_backup(
                         network_id,
                         "backup_internet",
                     ),
+                    # Skipped below on a timeout: that must not stop the
+                    # rest of the poll, as a failure normally would.
+                    isolated=True,
                 )
             except _BACKUP_SKIPPABLE as exception:
                 # Leave both keys out: an empty list would read as "no backup

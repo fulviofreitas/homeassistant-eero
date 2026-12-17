@@ -79,13 +79,40 @@ def premium_enabled(network: dict[str, Any], features: Any) -> bool:
     )
 
 
+class PollScope:
+    """The reads of one poll, or of one isolated group of its reads.
+
+    failed is set the moment one of them fails, before the failure has
+    travelled up through the nested gathers to the one that cancels the
+    rest. A read still waiting for a slot checks it once it has one, so a
+    slot freed by the failure is not used to send a read the failure has
+    already stopped.
+    """
+
+    __slots__ = ("failed", "parent")
+
+    def __init__(self, parent: PollScope | None) -> None:
+        self.failed = False
+        self.parent = parent
+
+    @property
+    def stopped(self) -> bool:
+        """Whether this scope, or one it is nested in, has failed."""
+        scope: PollScope | None = self
+        while scope is not None:
+            if scope.failed:
+                return True
+            scope = scope.parent
+        return False
+
+
 # Set for the reads gather_in_order runs: EeroHub.call holds those to the
-# account's cap on requests in flight. A write, and the reads that confirm it,
-# run outside a poll and go out at once.
-POLL_READ: ContextVar[bool] = ContextVar("eero_poll_read", default=False)
+# account's cap on requests in flight, and drops one whose poll has failed.
+# A write, and the reads that confirm it, run outside a poll and go out at once.
+POLL_READ: ContextVar[PollScope | None] = ContextVar("eero_poll_read", default=None)
 
 
-async def gather_in_order(*reads: Awaitable[Any]) -> list[Any]:
+async def gather_in_order(*reads: Awaitable[Any], isolated: bool = False) -> list[Any]:
     """Await reads together; return their results in order.
 
     The first failure cancels the reads still running, as a sequence of reads
@@ -93,10 +120,26 @@ async def gather_in_order(*reads: Awaitable[Any]) -> list[Any]:
     answered with a burst of further requests. Of the reads that failed, the
     first in argument order is raised, not an ExceptionGroup, so callers keep
     catching the SDK's own exceptions.
+
+    Nested gathers share their poll's scope, so a failure anywhere stops the
+    whole poll. Pass isolated=True when the caller catches the failure and
+    carries on: it then stops only these reads.
     """
-    token = POLL_READ.set(True)
+    current = POLL_READ.get()
+    scope = current if current is not None and not isolated else PollScope(current)
+
+    async def watched(read: Awaitable[Any]) -> Any:
+        try:
+            return await read
+        except asyncio.CancelledError:
+            raise
+        except BaseException:
+            scope.failed = True
+            raise
+
+    token = POLL_READ.set(scope)
     try:
-        tasks = [asyncio.ensure_future(read) for read in reads]
+        tasks = [asyncio.ensure_future(watched(read)) for read in reads]
     finally:
         POLL_READ.reset(token)
     if not tasks:
