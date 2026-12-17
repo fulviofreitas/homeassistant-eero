@@ -217,13 +217,17 @@ BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
 _NAME = vol.All(cv.string, str.strip, vol.Length(min=1))
 
 
+def _unique_days(days: list[str]) -> list[str]:
+    """A day given twice is one day."""
+    return list(dict.fromkeys(days))
+
+
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _DAYS = vol.All(
     cv.ensure_list,
     vol.Length(min=1),
     [vol.All(cv.string, str.strip, str.lower, vol.In(DAYS))],
-    # A day given twice is one day.
-    lambda days: list(dict.fromkeys(days)),
+    _unique_days,
 )
 
 # A profile by name or ID, on any loaded network unless target_network says.
