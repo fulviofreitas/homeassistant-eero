@@ -493,10 +493,11 @@ class EeroClient(EeroResource):
         # The caller's profile object may be a different view of the same
         # profile: compare by URL, and take the list from profiles.
         target = next((profile for profile in profiles if profile.url == target.url), target)
-        holding = [profile for profile in profiles if self._in_profile(profile)]
-        if [profile.url for profile in holding] == [target.url]:
+        if self.only_in(profiles, target):
             return
-        if not any(profile.url == target.url for profile in holding):
+        if not any(
+            profile.url == target.url and self._in_profile(profile) for profile in profiles
+        ):
             await self._async_write_profile(target)
         fresh = await self._async_confirm_in(target)
         if left := [

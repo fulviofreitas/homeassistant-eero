@@ -216,10 +216,17 @@ jobs:
   # 3️⃣ Tests (Parallel - depends on Lint)
   # ============================================================================
   test:
-    name: 🧪 Test (Python 3.13)
+    name: 🧪 Test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        # PYTHON_VERSION, and the Python Home Assistant runs on
+        # (HA_PYTHON_VERSION): asyncio schedules parallel reads differently on
+        # each, and test_hub_parallel.py once passed on one only.
+        python: ["3.13", "3.14"]
 
     steps:
       - name: 📥 Checkout
@@ -233,7 +240,7 @@ jobs:
       - name: 🐍 Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version: ${{ matrix.python }}
 
       - name: 📦 Install test requirements
         run: pip install -r requirements_test.txt

@@ -1387,6 +1387,12 @@
         "schedule_bedtime": {
             "message": "This pause is the Bedtime of the profile {profile}. Turn it off with the profile's Bedtime switch instead of deleting it."
         },
+        "schedule_bedtime_fixed": {
+            "message": "This pause is the Bedtime of the profile {profile}, and the Bedtime entities find it by its name and days. Change its times, or turn it on or off, instead."
+        },
+        "schedule_bedtime_exists": {
+            "message": "The profile {profile} already has a Bedtime pause on these days, which the Bedtime entities control. Change that one instead, or give this pause another name."
+        },
         "profile_name_taken": {
             "message": "Another eero profile on this network is already named {name}."
         }

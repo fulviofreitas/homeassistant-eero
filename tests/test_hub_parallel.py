@@ -16,9 +16,16 @@ NETWORK_URL = f"/2.2/networks/{NETWORK_ID}"
 class SlowSDK(FakeSDK):
     """A FakeSDK whose every call takes a while and counts how many overlap."""
 
-    def __init__(self, routes: dict[str, Any], delay: float = 0.01) -> None:
+    def __init__(
+        self,
+        routes: dict[str, Any],
+        delay: float = 0.01,
+        delays: dict[str, float] | None = None,
+    ) -> None:
         super().__init__(routes)
         self.delay = delay
+        # Per "<domain>.<method>", overriding delay.
+        self.delays = delays or {}
         self.in_flight = 0
         self.most_in_flight = 0
 
@@ -29,12 +36,13 @@ class SlowSDK(FakeSDK):
         class Slow:
             def __getattr__(self, method: str) -> Any:
                 call = getattr(domain, method)
+                delay = sdk.delays.get(f"{name}.{method}", sdk.delay)
 
                 async def slow(*args: Any, **kwargs: Any) -> Any:
                     sdk.in_flight += 1
                     sdk.most_in_flight = max(sdk.most_in_flight, sdk.in_flight)
                     try:
-                        await asyncio.sleep(sdk.delay)
+                        await asyncio.sleep(delay)
                         return await call(*args, **kwargs)
                     finally:
                         sdk.in_flight -= 1
@@ -156,6 +164,73 @@ async def test_a_failure_stops_the_poll_reads(error: Exception) -> None:
     # The reads already out finish or are cancelled; the queued ones never go.
     sent = [call for call in sdk.calls if call[0] != "auth"]
     assert len(sent) <= eero_api.const.MAX_PARALLEL_REQUESTS
+
+
+async def test_a_nested_failure_stops_the_queued_reads_of_other_groups() -> None:
+    """A slot freed by a failure in one group isn't used by another group.
+
+    The failure reaches the outer gather only after the inner one has
+    cancelled its own reads. Reads of the failing group that finish with the
+    failure free their slots before then, and the other group's queued reads
+    (instant here) would take them and go out.
+    """
+    sdk = SlowSDK(
+        {
+            "blacklist.get_blacklist": eero_api.EeroRateLimitException("slow down"),
+            "schedule.get_schedules": [],
+            "eeros.get_connections": {},
+        },
+        delays={"eeros.get_connections": 0},
+    )
+    hub = build_hub(sdk=sdk)
+    gather = eero_api.util.gather_in_order
+
+    async def failing_group() -> list[Any]:
+        return await gather(
+            hub.call(sdk.blacklist.get_blacklist(NETWORK_ID), name="blacklist"),
+            *(hub.call(sdk.schedule.get_schedules(NETWORK_ID, f"p{i}"), name="p") for i in range(3)),
+        )
+
+    async def other_group() -> list[Any]:
+        return await gather(
+            *(hub.call(sdk.eeros.get_connections(f"e{i}"), name="e") for i in range(8))
+        )
+
+    with pytest.raises(eero_api.EeroRateLimitException):
+        await gather(failing_group(), other_group())
+    assert len(sdk.calls) <= eero_api.const.MAX_PARALLEL_REQUESTS
+
+
+async def test_an_isolated_failure_does_not_stop_the_poll() -> None:
+    """A group the caller catches and skips leaves the rest of the poll going."""
+    sdk = SlowSDK(
+        {
+            "backup.get_backup_internet": eero_api.EeroTimeoutException("slow"),
+            "schedule.get_schedules": [],
+        }
+    )
+    hub = build_hub(sdk=sdk)
+    gather = eero_api.util.gather_in_order
+
+    async def skipped_backup() -> str:
+        try:
+            await gather(
+                hub.call(sdk.backup.get_backup_internet(NETWORK_ID), name="backup"),
+                isolated=True,
+            )
+        except eero_api.EeroTimeoutException:
+            return "skipped"
+        return "read"
+
+    async def later_reads() -> list[Any]:
+        await asyncio.sleep(sdk.delay * 3)  # starts after the backup failed
+        return await gather(
+            *(hub.call(sdk.schedule.get_schedules(NETWORK_ID, f"p{i}"), name="p") for i in range(6))
+        )
+
+    backup, schedules = await gather(skipped_backup(), later_reads())
+    assert backup == "skipped"
+    assert schedules == [[]] * 6
 
 
 async def test_a_write_does_not_wait_behind_a_poll() -> None:

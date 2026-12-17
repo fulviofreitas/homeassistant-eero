@@ -183,12 +183,14 @@ class EeroHub:
 
         A poll's reads (those gather_in_order runs) hold one of
         MAX_PARALLEL_REQUESTS slots; the wait for a slot does not count against
-        the timeout. Everything else, a write from an entity or an action and
-        the reads that confirm it, goes out at once, so a switch tapped during
-        a large poll is not queued behind it.
+        the timeout, and a read whose poll failed while it waited is not sent
+        (raised as cancelled, as it was about to be). Everything else, a write
+        from an entity or an action and the reads that confirm it, goes out at
+        once, so a switch tapped during a large poll is not queued behind it.
         """
-        limited = POLL_READ.get()
-        if limited:
+        poll = POLL_READ.get()
+        limited = poll is not None
+        if poll is not None:
             try:
                 await self._requests.acquire()
             except BaseException:
@@ -197,6 +199,14 @@ class EeroHub:
                 if asyncio.iscoroutine(request):
                     request.close()
                 raise
+            if poll.stopped:
+                # A read of this poll failed while this one was queued, and
+                # its slot came free before the cancellation got here: don't
+                # spend it on a read the failure has already stopped.
+                self._requests.release()
+                if asyncio.iscoroutine(request):
+                    request.close()
+                raise asyncio.CancelledError
         try:
             started = time.monotonic()
             try:

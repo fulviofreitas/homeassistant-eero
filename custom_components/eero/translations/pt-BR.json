@@ -1387,6 +1387,12 @@
         "schedule_bedtime": {
             "message": "Esta pausa é o horário de dormir do perfil {profile}. Desative-a com o interruptor Hora de dormir do perfil em vez de excluí-la."
         },
+        "schedule_bedtime_fixed": {
+            "message": "Esta pausa é o horário de dormir do perfil {profile}, e as entidades Hora de dormir a encontram pelo nome e pelos dias. Altere os horários ou ative/desative-a em vez disso."
+        },
+        "schedule_bedtime_exists": {
+            "message": "O perfil {profile} já tem uma pausa de horário de dormir nesses dias, controlada pelas entidades Hora de dormir. Altere essa pausa ou dê outro nome a esta."
+        },
         "profile_name_taken": {
             "message": "Outro perfil eero nesta rede já se chama {name}."
         }

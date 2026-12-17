@@ -7,6 +7,7 @@ is configured; each handler skips entries that are not loaded.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import time
 from functools import partial
 import re
 from typing import TYPE_CHECKING, Any
@@ -36,7 +37,7 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork, EntryNotFound, canonical_field, canonical_mac
-from .api.profile import EeroProfile, is_bedtime_pause, pause_id
+from .api.profile import EeroProfile, bedtime_days, is_bedtime_pause, pause_id
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED,
@@ -90,7 +91,7 @@ from .const import (
     TIER_FAST,
 )
 from .coordinator import EeroRuntime
-from .entity import async_rename_client_device
+from .entity import async_rename_client_device, async_rename_profile_device
 
 # Names or IDs, each kept as a string: the IDs the targets are compared with
 # are strings, so an ID given as a number (12345, or "12345" read back as
@@ -230,6 +231,19 @@ _DAYS = vol.All(
     _unique_days,
 )
 
+def _whole_minute(value: time) -> time:
+    """A pause time to the minute: eero stores HH:MM, so seconds would be lost.
+
+    The time selector always sends seconds; ":00" is fine, anything else is
+    refused rather than dropped (16:00:00 to 16:00:30 would be no pause).
+    """
+    if value.second or value.microsecond:
+        raise vol.Invalid("eero keeps pause times to the minute: give hours and minutes")
+    return value
+
+
+_PAUSE_TIME = vol.All(cv.time, _whole_minute)
+
 # A profile by name or ID, on any loaded network unless target_network says.
 _PROFILE_TARGET = {
     vol.Optional(ATTR_TARGET_NETWORK, default=[]): _TARGETS,
@@ -241,8 +255,8 @@ CREATE_SCHEDULE_SCHEMA = vol.Schema(
         **_PROFILE_TARGET,
         vol.Required(ATTR_NAME): _NAME,
         vol.Required(ATTR_DAYS): _DAYS,
-        vol.Required(ATTR_START): cv.time,
-        vol.Required(ATTR_END): cv.time,
+        vol.Required(ATTR_START): _PAUSE_TIME,
+        vol.Required(ATTR_END): _PAUSE_TIME,
         vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
     }
 )
@@ -254,8 +268,8 @@ UPDATE_SCHEDULE_SCHEMA = vol.All(
             vol.Required(ATTR_SCHEDULE): _NAME,
             vol.Optional(ATTR_NAME): _NAME,
             vol.Optional(ATTR_DAYS): _DAYS,
-            vol.Optional(ATTR_START): cv.time,
-            vol.Optional(ATTR_END): cv.time,
+            vol.Optional(ATTR_START): _PAUSE_TIME,
+            vol.Optional(ATTR_END): _PAUSE_TIME,
             vol.Optional(ATTR_ENABLED): cv.boolean,
         }
     ),
@@ -796,8 +810,10 @@ async def _async_find_profile(
     """Read the profiles of every targeted network now; return the one named.
 
     Every profile is searched, not only those configured as entities. A
-    network whose profiles cannot be read does not stop the search on the
-    others; its failure is raised only when no profile matched.
+    network whose profiles cannot be read does not stop a search by ID, which
+    is unique. A name is another matter: the unread network may have a
+    profile of that name too, and acting on the one found would be a guess
+    (a delete on the wrong network), so the read's failure is raised instead.
     """
     reference = data[ATTR_PROFILE]
     candidates: list[tuple[ConfigEntry, EeroRuntime, EeroProfile]] = []
@@ -814,19 +830,16 @@ async def _async_find_profile(
                     candidates.append((entry, runtime, profile))
 
             await failures.run(entry, read())
-    try:
-        profile = _match_profile([item[2] for item in candidates], reference)
-    except ServiceValidationError as error:
-        if error.translation_key == "profile_not_found":
-            failures.raise_if_any()
-        raise
+    if not any(item[2].id == reference for item in candidates):
+        failures.raise_if_any()
+    profile = _match_profile([item[2] for item in candidates], reference)
     return next(item for item in candidates if item[2] is profile)
 
 
 async def _async_find_schedule(
     hass: HomeAssistant, entry: ConfigEntry, profile: EeroProfile, reference: str
-) -> dict[str, Any]:
-    """Read the profile's pauses now; return the one with this ID or name."""
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Read the profile's pauses now; return the one with this ID or name, and all."""
     pauses: list[dict[str, Any]] = await _async_mapped(
         hass, entry, profile.async_read_schedules()
     )
@@ -849,16 +862,55 @@ async def _async_find_schedule(
             translation_key="schedule_ambiguous",
             translation_placeholders={**placeholders, "count": str(len(found))},
         )
-    return found[0]
+    return found[0], pauses
+
+
+def _hhmm(value: Any) -> str:
+    """A pause time as eero stores it, from a time or from eero's own string."""
+    return value.strftime("%H:%M") if isinstance(value, time) else str(value)[:5]
 
 
 def _check_pause_times(start: Any, end: Any) -> None:
     """Refuse a pause that would start and end at the same time."""
-    if start == end:
+    if _hhmm(start) == _hhmm(end):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="schedule_same_start_end",
-            translation_placeholders={"time": str(start)[:5]},
+            translation_placeholders={"time": _hhmm(start)},
+        )
+
+
+def _check_no_second_bedtime(
+    profile: EeroProfile,
+    pauses: list[dict[str, Any]],
+    name: Any,
+    days: Any,
+    start: Any,
+    end: Any,
+    keep: dict[str, Any] | None = None,
+) -> None:
+    """Refuse a pause that would be a second Bedtime on the same days.
+
+    The Bedtime entities find their pause by its name and day set; with two,
+    they would show and change only one of them. A pause identical to the
+    existing Bedtime is not refused: create_schedule takes it as that pause.
+    keep is the pause being updated, which does not count against itself.
+    """
+    wanted = bedtime_days(name, days)
+    if wanted is None:
+        return
+    for pause in pauses:
+        if pause is keep or bedtime_days(pause.get("name"), pause.get("days")) != wanted:
+            continue
+        if keep is None and (_hhmm(pause.get("start")), _hhmm(pause.get("end"))) == (
+            _hhmm(start),
+            _hhmm(end),
+        ):
+            continue
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_bedtime_exists",
+            translation_placeholders={"profile": profile.name or str(profile.id)},
         )
 
 
@@ -866,6 +918,15 @@ async def _async_create_schedule(service: ServiceCall) -> None:
     hass = service.hass
     _check_pause_times(service.data[ATTR_START], service.data[ATTR_END])
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    if bedtime_days(service.data[ATTR_NAME], service.data[ATTR_DAYS]) is not None:
+        _check_no_second_bedtime(
+            profile,
+            await _async_mapped(hass, entry, profile.async_read_schedules()),
+            service.data[ATTR_NAME],
+            service.data[ATTR_DAYS],
+            service.data[ATTR_START],
+            service.data[ATTR_END],
+        )
     failures = _ActionFailures(hass)
     await failures.run(
         entry,
@@ -884,7 +945,9 @@ async def _async_create_schedule(service: ServiceCall) -> None:
 async def _async_update_schedule(service: ServiceCall) -> None:
     hass = service.hass
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
-    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    pause, pauses = await _async_find_schedule(
+        hass, entry, profile, service.data[ATTR_SCHEDULE]
+    )
     changes: dict[str, Any] = {
         key: service.data[key]
         for key in (ATTR_NAME, ATTR_START, ATTR_END, ATTR_ENABLED)
@@ -892,9 +955,21 @@ async def _async_update_schedule(service: ServiceCall) -> None:
     }
     if ATTR_DAYS in service.data:
         changes[ATTR_DAYS] = [day.capitalize() for day in service.data[ATTR_DAYS]]
-    _check_pause_times(
-        service.data[ATTR_START].strftime("%H:%M") if ATTR_START in service.data else pause.get("start"),
-        service.data[ATTR_END].strftime("%H:%M") if ATTR_END in service.data else pause.get("end"),
+    after = {**pause, **changes}
+    start, end = after.get("start"), after.get("end")
+    _check_pause_times(start, end)
+    current = bedtime_days(pause.get("name"), pause.get("days"))
+    if current is not None and bedtime_days(after.get("name"), after.get("days")) != current:
+        # The Bedtime entities find this pause by its name and days: renamed,
+        # or on other days, it would drop out from under them, and turning
+        # Bedtime on would then create a second one.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_bedtime_fixed",
+            translation_placeholders={"profile": profile.name or str(profile.id)},
+        )
+    _check_no_second_bedtime(
+        profile, pauses, after.get("name"), after.get("days"), start, end, keep=pause
     )
     failures = _ActionFailures(hass)
     await failures.run(entry, profile.async_update_schedule(pause, changes))
@@ -905,7 +980,9 @@ async def _async_update_schedule(service: ServiceCall) -> None:
 async def _async_delete_schedule(service: ServiceCall) -> None:
     hass = service.hass
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
-    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    pause, _pauses = await _async_find_schedule(
+        hass, entry, profile, service.data[ATTR_SCHEDULE]
+    )
     if is_bedtime_pause(pause):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -957,7 +1034,12 @@ async def _async_rename_profile(service: ServiceCall) -> None:
             translation_placeholders={"name": name},
         )
     failures = _ActionFailures(hass)
-    await failures.run(entry, profile.async_rename(service.data[ATTR_NAME]))
+    await failures.run(entry, profile.async_rename(name))
+    if not (failures.errors or failures.auth_failed):
+        # Home Assistant reads device_info only when it registers a device:
+        # without this, a configured profile's device kept its old name until
+        # the integration reloaded.
+        async_rename_profile_device(hass, runtime, profile, name)
     await runtime.coordinator(TIER_FAST).async_request_refresh()
     failures.raise_if_any()
 

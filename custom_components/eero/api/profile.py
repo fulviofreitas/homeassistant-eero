@@ -63,14 +63,22 @@ def pause_id(entry: dict[str, Any]) -> str | None:
     return url.rstrip("/").rsplit("/", 1)[-1] or None
 
 
+def bedtime_days(name: Any, days: Any) -> frozenset[str] | None:
+    """The day set of the Bedtime a pause of this name and days would be.
+
+    Monday to Friday or Saturday and Sunday (lowercase), when the name is
+    Bedtime in any case; None for any other pause. The Bedtime entities find
+    their pauses by exactly this, so it also says which one a pause is.
+    """
+    if str(name or "").strip().lower() != _BEDTIME_NAME:
+        return None
+    found = frozenset(day.strip().lower() for day in days or [] if isinstance(day, str))
+    return found if found in (_WEEKDAYS, _WEEKEND) else None
+
+
 def is_bedtime_pause(entry: dict[str, Any]) -> bool:
     """Whether a scheduled pause is one the profile's Bedtime entities control."""
-    if str(entry.get("name", "")).strip().lower() != _BEDTIME_NAME:
-        return False
-    days = frozenset(
-        day.strip().lower() for day in entry.get("days") or [] if isinstance(day, str)
-    )
-    return days in (_WEEKDAYS, _WEEKEND)
+    return bedtime_days(entry.get("name"), entry.get("days")) is not None
 
 
 def _pause_details(entry: dict[str, Any]) -> dict[str, Any]:
@@ -610,7 +618,11 @@ class EeroProfile(EeroResource):
         )
 
     async def async_delete(self) -> None:
-        """Delete the profile; eero unassigns its devices."""
+        """Delete the profile.
+
+        What eero does with its devices and scheduled pauses is not verified:
+        eero-api has only confirmed deleting a profile with no devices.
+        """
         await self.api.call(
             self.api.sdk.profiles.delete_profile(self.network.known_id, self.known_id),
             name=self.known_url,
