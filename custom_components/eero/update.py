@@ -18,7 +18,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .api.eero import EeroDevice
 from .const import RELEASE_URL, TIER_DAILY
 from .coordinator import EeroConfigEntry
-from .entity import KIND_EEROS, EeroEntity, EeroEntityDescription, build_entities
+from .entity import (
+    KIND_EEROS,
+    EeroEntity,
+    EeroEntityDescription,
+    async_setup_platform_entities,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -51,13 +56,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero update entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            UPDATE_DESCRIPTIONS,
-            EeroUpdateEntity,
-            (KIND_EEROS,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        UPDATE_DESCRIPTIONS,
+        EeroUpdateEntity,
+        (KIND_EEROS,),
+        async_add_entities,
     )
 
 

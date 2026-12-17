@@ -94,8 +94,10 @@ rules:
   test-before-setup:
     status: done
     comment: >-
-      async_config_entry_first_refresh; an expired session raises
-      ConfigEntryAuthFailed, other API errors UpdateFailed (not ready).
+      async_config_entry_first_refresh of the fast tier, which the entities
+      are built from; an expired session raises ConfigEntryAuthFailed, other
+      API errors UpdateFailed (not ready). The hourly and daily tiers' first
+      refresh runs right after, in a background task of the entry.
   unique-config-entry:
     status: done
     comment: Unique ID is the account log_id; duplicates abort.
@@ -122,8 +124,8 @@ rules:
   entity-unavailable:
     status: done
     comment: >-
-      available is false when the last poll failed or the resource is no
-      longer reported.
+      available is false when the last poll failed, the entity's tier has
+      not been read yet, or the resource is no longer reported.
   integration-owner:
     status: done
     comment: codeowners is @fulviofreitas in manifest.json.

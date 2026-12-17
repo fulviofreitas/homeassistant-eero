@@ -191,7 +191,7 @@ async def test_network_entity_names_are_unchanged(hass, sdk_factory) -> None:
     sdk_factory()
     entry = _make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert _name(hass, "switch", f"{NETWORK_ID}-band_steering") == (
         "switch.testnetwork_band_steering",
@@ -242,7 +242,7 @@ async def test_eero_and_port_entity_names(hass, sdk_factory) -> None:
     }
     entry = _make_entry(hass, **{CONF_RESOURCES: resources})
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     # The eero's device carries suggested_area "Office"; newer Home Assistant
     # releases prefix new entity IDs with the device's area, so only the
@@ -294,7 +294,7 @@ async def test_pt_br_translates_names_and_keeps_registered_entity_ids(
         suggested_object_id="testnetwork_band_steering",
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert _name(hass, "switch", f"{NETWORK_ID}-band_steering") == (
         "switch.testnetwork_band_steering",

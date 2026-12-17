@@ -404,3 +404,8 @@ SUPPORTED_APPS = {
     "youtube": [APP_CATEGORY_STREAMING],
     "zoom_video": [APP_CATEGORY_CHAT_MESSAGING],
 }
+
+# Requests in flight at once, per account. The first refresh reads every
+# network, profile and eero; one at a time it held up Home Assistant's
+# startup for over half a minute on a large account.
+MAX_PARALLEL_REQUESTS = 4

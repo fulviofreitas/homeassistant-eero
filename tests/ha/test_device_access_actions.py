@@ -134,7 +134,7 @@ async def sdk(hass, sdk_factory, store):
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     sdk.calls.clear()
     return sdk
 
@@ -157,7 +157,7 @@ def writes(sdk) -> list[tuple]:
 
 async def call(hass, service: str, **fields) -> None:
     await hass.services.async_call(DOMAIN, service, fields, blocking=True)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 # --- set_device_profile ---------------------------------------------------
@@ -354,7 +354,7 @@ async def test_block_and_unblock_any_device(hass, sdk) -> None:
     sdk.calls.clear()
     sdk.set_route("blacklist.get_blacklist", [{"mac": WIRELESS_MAC}])
     await hass.config_entries.async_reload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     sdk.calls.clear()
 
     await call(hass, "block_device", ip="192.0.2.20", blocked=False)
@@ -388,7 +388,7 @@ async def test_block_device_reads_the_block_list_when_the_daily_tier_has_not(
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert not any(m == "get_blacklist" for _d, m, _a, _k in sdk.calls)
     sdk.calls.clear()
 
@@ -466,7 +466,7 @@ async def test_a_device_without_a_mac_is_not_written(hass, sdk, service, fields)
     no_mac = {key: value for key, value in WIRELESS.items() if key != "mac"}
     sdk.set_route("devices.get_devices", [WIRED, no_mac])
     await hass.config_entries.async_reload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     sdk.calls.clear()
 
     with pytest.raises(HomeAssistantError):

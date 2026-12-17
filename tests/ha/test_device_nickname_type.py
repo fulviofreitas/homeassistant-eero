@@ -110,7 +110,7 @@ async def sdk(hass, sdk_factory, devices):
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     sdk.calls.clear()
     return sdk
 
@@ -125,7 +125,7 @@ def writes(sdk) -> list[tuple]:
 
 async def call(hass, service: str, **fields) -> None:
     await hass.services.async_call(DOMAIN, service, fields, blocking=True)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def enabled(hass, sdk, domain: str, key: str) -> str:
@@ -136,7 +136,7 @@ async def enabled(hass, sdk, domain: str, key: str) -> str:
     registry.async_update_entity(entity_id, disabled_by=None)
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     sdk.calls.clear()
     return entity_id
 

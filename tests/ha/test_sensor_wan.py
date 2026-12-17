@@ -76,7 +76,7 @@ async def tick(hass, freezer, seconds: float) -> None:
     """Move time on and fire whatever became due."""
     freezer.tick(timedelta(seconds=seconds))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def setup_entry(
@@ -99,7 +99,7 @@ async def setup_entry(
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     if enable:
         registry = er.async_get(hass)
         for entity_id in wan_entity_ids(hass, entry):
@@ -259,7 +259,7 @@ async def test_a_refusal_raises_an_issue_and_stops_asking(
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unavailable_{entry.entry_id}{ISSUE_ID_SUFFIX}")
 
     assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unavailable_{entry.entry_id}{ISSUE_ID_SUFFIX}") is None
 
 
@@ -279,7 +279,7 @@ async def test_unload_stops_the_bursts(hass, sdk_factory, freezer) -> None:
     assert bursts(sdk) == 1
 
     assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     await tick(hass, freezer, 5 * 60)
 
     assert bursts(sdk) == 1
@@ -325,7 +325,7 @@ async def test_per_client_rate_sensors_follow_the_device_list_on_the_next_fast_p
     entry = MockConfigEntry(domain=DOMAIN, version=3, minor_version=0, data=data, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     registry = er.async_get(hass)
     down = registry.async_get_entity_id("sensor", DOMAIN, f"{NETWORK_ID}-aa-usage_down")
@@ -338,7 +338,7 @@ async def test_per_client_rate_sensors_follow_the_device_list_on_the_next_fast_p
     refreshed[0]["usage"] = {"down_mbps": 42.5, "up_mbps": 3.25}
     sdk.set_route("devices.get_devices", refreshed)
     await entry.runtime_data.coordinator(TIER_FAST).async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert hass.states.get(down).state == "42.5"
     assert hass.states.get(up).state == "3.25"

@@ -131,13 +131,19 @@ def build_entities[EntityT: "EeroEntity[Any]"](
 ) -> list[EntityT]:
     """Create an entity for every description each configured resource supports."""
     entities: list[EntityT] = []
+    # eero Plus is decided by the entitlements the daily tier reads. Before
+    # its first read, premium_enabled could only guess from premium_status,
+    # so eero Plus entities wait for it; the daily listener adds them.
+    daily_read = runtime.coordinator(TIER_DAILY).data is not None
     for network in runtime.account.networks:
         if network.id not in runtime.networks:
             continue
         activity = runtime.activity.get(network.known_id, {})
         for kind, resource in iter_resources(runtime, network, kinds):
             for description in descriptions:
-                if description.premium_type and not network.premium_enabled:
+                if description.premium_type and not (
+                    daily_read and network.premium_enabled
+                ):
                     continue
                 if description.activity_type and description.key not in activity.get(
                     ACTIVITY_KEYS.get(kind, ""), []
@@ -193,10 +199,12 @@ def async_setup_platform_entities[EntityT: "EeroEntity[Any]"](
     a new client is picked up automatically, an include filter means only
     already-listed clients ever get entities.
 
-    Only wired to the fast tier, which is what reports clients (and
-    profiles): a kind with nothing dynamic about it (the network itself, its
-    eeros) simply never produces anything new, so the listener is a no-op
-    for platforms that only build those.
+    Wired to the fast tier, which is what reports clients (and profiles),
+    and to the daily tier: setup waits only for the fast tier, so an entity
+    that needs a daily-tier value (requires_value, check_support, or eero
+    Plus, from the entitlements) is added when that tier's first read
+    arrives. Until then a restored entity of
+    that kind stays unavailable; it never reports a guessed state.
     """
     runtime = config_entry.runtime_data
     added: set[str] = set()
@@ -214,9 +222,10 @@ def async_setup_platform_entities[EntityT: "EeroEntity[Any]"](
         if fresh := _new_entities():
             async_add_entities(fresh)
 
-    config_entry.async_on_unload(
-        runtime.coordinator(TIER_FAST).async_add_listener(_check_for_new_entities)
-    )
+    for tier in (TIER_FAST, TIER_DAILY):
+        config_entry.async_on_unload(
+            runtime.coordinator(tier).async_add_listener(_check_for_new_entities)
+        )
 
 
 def resource_device_name(
@@ -409,15 +418,26 @@ class EeroEntity[DescriptionT: EeroEntityDescription](CoordinatorEntity[EeroTier
     def device_info(self) -> dr.DeviceInfo | None:
         """Return device specific attributes.
 
-        None rather than the network's device: attaching to the wrong device
-        is permanent, because Home Assistant reads this once at registration.
-        Entities are only built from live resources, so this is unreachable in
-        practice.
+        Found through the account, whatever this entity's tier: an entity of
+        the daily or hourly tier can be added before that tier's first read
+        (setup waits only for the fast tier), and Home Assistant reads this
+        once, at registration. None rather than the network's device when
+        the resource is not reported: attaching to the wrong device is
+        permanent. Entities are only built from reported resources, so that
+        is unreachable in practice.
         """
-        if (resource := self.resource) is None:
+        network = self.runtime.account.network_by_id.get(self.network_id)
+        if network is None:
+            return None
+        resource = (
+            network
+            if self.resource_id is None
+            else network.resource_by_id.get(self.resource_id)
+        )
+        if resource is None:
             return None
         return resource_device_info(
-            self.hass or self.coordinator.hass, self.runtime, self.network, resource
+            self.hass or self.coordinator.hass, self.runtime, network, resource
         )
 
     # name is intentionally not overridden: has_entity_name is set, so Home

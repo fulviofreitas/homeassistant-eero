@@ -21,8 +21,8 @@ from .entity import (
     EeroEntityDescription,
     EeroPortEntity,
     async_call_mapped,
+    async_setup_platform_entities,
     async_setup_port_entities,
-    build_entities,
 )
 
 if TYPE_CHECKING:
@@ -72,13 +72,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero button entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            BUTTON_DESCRIPTIONS,
-            EeroButtonEntity,
-            (KIND_NETWORK, KIND_EEROS,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        BUTTON_DESCRIPTIONS,
+        EeroButtonEntity,
+        (KIND_NETWORK, KIND_EEROS,),
+        async_add_entities,
     )
     async_setup_port_entities(
         config_entry,

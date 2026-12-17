@@ -18,7 +18,6 @@ from .entity import (
     EeroEntityDescription,
     async_rename_client_device,
     async_setup_platform_entities,
-    build_entities,
 )
 
 PARALLEL_UPDATES = 1
@@ -71,13 +70,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero text entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            TEXT_DESCRIPTIONS,
-            EeroTextEntity,
-            (KIND_NETWORK,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        TEXT_DESCRIPTIONS,
+        EeroTextEntity,
+        (KIND_NETWORK,),
+        async_add_entities,
     )
     async_setup_platform_entities(
         config_entry,

@@ -16,7 +16,7 @@ from .entity import (
     KIND_NETWORK,
     EeroEntity,
     EeroEntityDescription,
-    build_entities,
+    async_setup_platform_entities,
 )
 
 PARALLEL_UPDATES = 0
@@ -53,13 +53,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up an Eero event entity based on a config entry."""
-    async_add_entities(
-        build_entities(
-            config_entry.runtime_data,
-            EVENT_DESCRIPTIONS,
-            EeroEventEntity,
-            (KIND_NETWORK,),
-        )
+    async_setup_platform_entities(
+        config_entry,
+        EVENT_DESCRIPTIONS,
+        EeroEventEntity,
+        (KIND_NETWORK,),
+        async_add_entities,
     )
 
 
@@ -74,9 +73,11 @@ class EeroEventEntity(EeroEntity[EeroEventEntityDescription], EventEntity):
     the raw event (id/timestamp/created_at/time, or the whole event as a
     last resort): nothing is persisted across a restart. The data already
     present when the entity is added is recorded as seen without firing
-    (async_added_to_hass), so events that happened before this entity was
-    added -- including before HA started -- are never replayed as live HA
-    events; only an event that appears in a later poll fires. The seen-set
+    (async_added_to_hass), or, when the hourly tier has not been read yet
+    (its first read runs after setup), the data of that first read is; so
+    events that happened before this entity was added -- including before
+    HA started -- are never replayed as live HA events; only an event that
+    appears in a later poll fires. The seen-set
     is replaced (not accumulated) on every update, bounded by the page the
     SDK call requests, so memory never grows across polls -- an event that
     scrolls off that page cannot reappear as "new" either.
@@ -88,8 +89,8 @@ class EeroEventEntity(EeroEntity[EeroEventEntityDescription], EventEntity):
         """Initialize."""
         super().__init__(*args, **kwargs)
         self._attr_event_types = [EVENT_TYPE_APP_EVENT]
-        # None until primed (async_added_to_hass): _handle_coordinator_update
-        # must never fire anything before that has happened.
+        # None until primed with the tier's first data: nothing is fired
+        # before that has happened.
         self._seen_events: set[str] | None = None
 
     @staticmethod
@@ -107,14 +108,27 @@ class EeroEventEntity(EeroEntity[EeroEventEntityDescription], EventEntity):
         events = getattr(resource, self.entity_description.key, None) or []
         return [event for event in events if isinstance(event, dict)]
 
+    def _prime(self) -> None:
+        """Record the events there are now as seen, without firing them.
+
+        Only once the tier has data: primed on nothing, the first read
+        would replay every event it returns.
+        """
+        if self.coordinator.data is not None:
+            self._seen_events = {
+                self._event_key(event) for event in self._current_events()
+            }
+
     async def async_added_to_hass(self) -> None:
         """Record the data already fetched as seen, without firing it."""
         await super().async_added_to_hass()
-        self._seen_events = {self._event_key(event) for event in self._current_events()}
+        self._prime()
 
     def _handle_coordinator_update(self) -> None:
         """Fire EVENT_TYPE_APP_EVENT for every event not seen before."""
-        if self._seen_events is not None:
+        if self._seen_events is None:
+            self._prime()
+        else:
             events = self._current_events()
             for event in events:
                 key = self._event_key(event)

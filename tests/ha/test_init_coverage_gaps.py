@@ -162,7 +162,7 @@ async def test_set_blocked_apps_service_calls_the_sdk_for_the_matching_profile(
     entry = make_entry(hass, **profile_entry_data())
 
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     await hass.services.async_call(
         DOMAIN,
@@ -201,7 +201,7 @@ async def test_remove_config_entry_device_refuses_a_connected_client(hass, sdk_f
     entry = make_entry(hass, **client_entry_data_with_device())
 
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     registry = dr.async_get(hass)
     device_entry = registry.async_get_device_by_identifier((DOMAIN, "aa"), entry.entry_id)
@@ -243,7 +243,7 @@ async def test_setup_entry_raises_auth_failed_when_token_missing(hass, sdk_facto
     entry.add_to_hass(hass)
 
     await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
 
@@ -259,7 +259,7 @@ async def test_consider_home_warning_logged_when_not_larger_than_scan_interval(
 
     with caplog.at_level(logging.INFO):
         assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
 
     assert "should be set larger than polling interval" in caplog.text
 
@@ -271,7 +271,7 @@ async def test_device_cleanup_removes_a_device_no_longer_configured(hass, sdk_fa
     sdk_factory()
     entry = make_entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     registry = dr.async_get(hass)
     stray = registry.async_get_or_create(
@@ -284,7 +284,7 @@ async def test_device_cleanup_removes_a_device_no_longer_configured(hass, sdk_fa
     assert registry.async_get(stray.id) is not None
 
     await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert registry.async_get(stray.id) is None
 

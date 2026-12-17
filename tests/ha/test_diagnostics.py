@@ -62,7 +62,7 @@ async def test_diagnostics_download_excludes_provider_identifiers(
                           severity=ir.IssueSeverity.WARNING, translation_key="feature_unavailable")
     assert await async_setup_component(hass, "diagnostics", {})
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     issue_id = f"unavailable_{entry.entry_id}_2_network"
     path = f"/api/diagnostics/config_entry/{entry.entry_id}"
