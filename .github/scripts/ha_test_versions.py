@@ -151,7 +151,8 @@ def latest_release(pypi: dict[str, Any]) -> tuple[str, str]:
 def fetch_pypi() -> dict[str, Any]:
     """Return PyPI's JSON for pytest-homeassistant."""
     request = urllib.request.Request(PYPI_URL, headers={"User-Agent": "ha-test-versions"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    # PYPI_URL is a fixed https:// constant, so no file:// or other scheme can get here.
+    with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310 # nosemgrep
         data: dict[str, Any] = json.load(response)
     return data
 
