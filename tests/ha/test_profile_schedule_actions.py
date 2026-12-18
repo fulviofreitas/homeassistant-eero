@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 import pytest
 
 from custom_components.eero.const import (

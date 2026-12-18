@@ -9,7 +9,7 @@ import pytest
 
 from eero.exceptions import EeroAuthenticationException, EeroException, EeroRateLimitException
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from harness import MockConfigEntry, async_fire_time_changed
 
 from custom_components.eero.const import (
     CONF_ACTIVITY,

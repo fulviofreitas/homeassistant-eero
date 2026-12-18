@@ -10,7 +10,7 @@ routes below are what eero would answer at the time of the action.
 from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 import pytest
 
 import custom_components.eero.api.const as eero_api_const

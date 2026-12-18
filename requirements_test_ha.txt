@@ -1,9 +1,11 @@
-# Test/lint dependencies for the 3.14 (HA) CI job: pytest against tests/ha
+# Test/lint dependencies for the 3.14 (HA) CI jobs: pytest against tests/ha
 # (needs a real Home Assistant to load custom_components/eero's platforms,
 # which require Python 3.14 as of HA 2026.3), and mypy typechecking
-# custom_components/eero against that same Home Assistant -- mypy run here
-# rather than in the 3.13 job because it needs BaseScannerEntity, only
-# available from the HA version this pin brings in.
-pytest-homeassistant-custom-component==0.13.371
+# custom_components/eero against that same Home Assistant.
+#
+# Home Assistant itself comes with its test package, which CI installs next to
+# this file for each version in .github/ha-test-versions.json. For the newest:
+#   pip install -r requirements_test_ha.txt \
+#     "$(python3 .github/scripts/ha_test_versions.py newest)"
 mypy==2.4.0
 eero-api==8.5.3

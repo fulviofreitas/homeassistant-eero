@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import time as _time
 
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from custom_components.eero import binary_sensor, button, device_tracker, event
 from custom_components.eero import light, number, select, sensor, switch, text
@@ -405,15 +405,22 @@ async def test_device_info_is_built_whole(hass, sdk_factory, monkeypatch) -> Non
     """DeviceInfo is a dataclass from Home Assistant 2026.12, where setting a
     field by key is deprecated; every field goes to the constructor, and the
     link to the network's device still lands."""
+    from dataclasses import is_dataclass
+
     from homeassistant.helpers import device_registry as dr
 
     from custom_components.eero import entity as eero_entity
 
-    class ConstructorOnly(dict):
-        def __setitem__(self, key, value):
-            raise AssertionError(f"DeviceInfo field set by key: {key}")
+    def refuse(_self, key, _value):
+        raise AssertionError(f"DeviceInfo field set by key: {key}")
 
-    monkeypatch.setattr(eero_entity.dr, "DeviceInfo", ConstructorOnly)
+    # From 2026.12 the registry reads the fields as attributes, so the
+    # stand-in must be the real dataclass; before, DeviceInfo is a TypedDict,
+    # which takes no methods, so the stand-in is a dict.
+    base = dr.DeviceInfo if is_dataclass(dr.DeviceInfo) else dict
+    constructor_only = type("ConstructorOnly", (base,), {"__setitem__": refuse})
+
+    monkeypatch.setattr(eero_entity.dr, "DeviceInfo", constructor_only)
     _sdk, entry = await setup_full(hass, sdk_factory)
 
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)

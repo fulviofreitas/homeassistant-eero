@@ -1,0 +1,135 @@
+# ============================================================================
+# 🏠 Home Assistant Test Rotation
+# ============================================================================
+# Keeps the Home Assistant versions CI tests against (.github/ha-test-versions.json)
+# moving: once the newest Home Assistant release is two months newer than the
+# newest test leg, it adds that release and drops the oldest leg above the
+# minimum in hacs.json. The minimum's leg is never dropped; raising the minimum
+# is a manual change.
+#
+# It opens (or updates) one pull request with the Renovate App's token, not
+# GITHUB_TOKEN: a PR opened with GITHUB_TOKEN triggers no workflow, so CI would
+# never test the new version. Patch releases between rotations come from
+# Renovate (.github/renovate.json5).
+#
+# Triggers:
+# - Scheduled: the 15th of every month (a rotation happens every second month)
+# - Manual: workflow_dispatch
+# ============================================================================
+
+name: 🏠 Home Assistant Test Rotation
+
+on:
+  schedule:
+    - cron: "0 14 15 * *"
+  workflow_dispatch:
+
+# Least privilege: GITHUB_TOKEN only reads; the push and the PR use the App token.
+permissions: {}
+
+concurrency:
+  group: ha-test-rotation
+  cancel-in-progress: false
+
+env:
+  BRANCH: ci/ha-test-rotation
+
+jobs:
+  rotate:
+    name: 🏠 Rotate the Home Assistant test versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 🔄 Rotate the versions
+        id: rotate
+        run: python3 .github/scripts/ha_test_versions.py rotate | tee -a "$GITHUB_OUTPUT"
+
+      - name: 🔑 Generate GitHub App token
+        id: app-token
+        if: steps.rotate.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          # Push the branch and open or update the pull request.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 📤 Open or update the pull request
+        if: steps.rotate.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          ADDED: ${{ steps.rotate.outputs.added }}
+          DROPPED: ${{ steps.rotate.outputs.dropped }}
+          REQUIRES_PYTHON: ${{ steps.rotate.outputs.requires_python }}
+        run: |
+          # Commit as the App's bot user, signed off by the same identity (DCO).
+          bot="${APP_SLUG}[bot]"
+          bot_id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "$bot"
+          git config user.email "${bot_id}+${bot}@users.noreply.github.com"
+
+          if [[ -n "$ADDED" ]]; then
+            title="ci: test Home Assistant ${ADDED}"
+          else
+            title="ci: update the Home Assistant test versions"
+          fi
+          if [[ -n "$DROPPED" ]]; then
+            title="${title}, drop ${DROPPED}"
+          fi
+
+          git switch -c "$BRANCH"
+          git commit -s -m "$title" .github/ha-test-versions.json
+          git push --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+
+          body_file=$(mktemp)
+          cat > "$body_file" << EOF
+          Moves the Home Assistant versions CI tests against (\`.github/ha-test-versions.json\`).
+
+          | | |
+          |:--|:--|
+          | Added | ${ADDED:-none} |
+          | Dropped | ${DROPPED:-none} |
+          | Python required by pytest-homeassistant | \`${REQUIRES_PYTHON:-unknown}\` (CI uses \`HA_PYTHON_VERSION\` from \`ci.yml\`) |
+
+          If the new version fails, fix the integration or the tests on this branch before
+          merging. If it needs a newer Python, raise \`HA_PYTHON_VERSION\` in \`ci.yml\` too.
+
+          Opened by \`.github/workflows/ha-test-rotation.yml\`.
+          EOF
+
+          if [[ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]]; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$body_file"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body_file" \
+              --label dependencies --label area:infra --reviewer fulviofreitas
+          fi
+
+      - name: 📝 Summary
+        if: always()
+        env:
+          CHANGED: ${{ steps.rotate.outputs.changed }}
+          LATEST: ${{ steps.rotate.outputs.latest }}
+          ADDED: ${{ steps.rotate.outputs.added }}
+          DROPPED: ${{ steps.rotate.outputs.dropped }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
+          ## 🏠 Home Assistant Test Rotation
+
+          | Property | Value |
+          |:---------|:------|
+          | Newest release | \`${LATEST:-unknown}\` |
+          | Changed | \`${CHANGED:-false}\` |
+          | Added | \`${ADDED:-none}\` |
+          | Dropped | \`${DROPPED:-none}\` |
+          EOF

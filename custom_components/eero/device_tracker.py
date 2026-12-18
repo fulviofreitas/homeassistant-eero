@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
-from homeassistant.const import ATTR_MANUFACTURER, EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -152,7 +152,9 @@ class EeroDeviceTrackerEntity(EeroEntity[EeroDeviceTrackerEntityDescription], Ba
             if hostname := self.hostname:
                 attrs["host_name"] = hostname
             if manufacturer := client.manufacturer:
-                attrs[ATTR_MANUFACTURER] = manufacturer
+                # A plain key, like the others: homeassistant.const's
+                # ATTR_MANUFACTURER is deprecated (removed in 2027.12).
+                attrs["manufacturer"] = manufacturer
             attrs["network_name"] = self.network.name
             if client.wireless:
                 frequency, frequency_unit = client.interface_frequency

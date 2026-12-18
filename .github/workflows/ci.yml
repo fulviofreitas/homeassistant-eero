@@ -123,11 +123,37 @@ jobs:
   # ============================================================================
   # 3️⃣ Type Check (Parallel - depends on Lint)
   # ============================================================================
+  # The Home Assistant versions to test, from .github/ha-test-versions.json.
+  ha-versions:
+    name: 🏠 Home Assistant Versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: lint
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+      newest: ${{ steps.versions.outputs.newest }}
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Fails when a leg is out of order, below the hacs.json minimum, or
+      # missing for that minimum.
+      - name: 🔍 Check and read the versions
+        id: versions
+        run: |
+          {
+            echo "matrix=$(python3 .github/scripts/ha_test_versions.py matrix)"
+            echo "newest=$(python3 .github/scripts/ha_test_versions.py newest)"
+          } >> "$GITHUB_OUTPUT"
+
   type-check:
     name: 🔍 Type Check (mypy)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: lint
+    needs: [lint, ha-versions]
 
     steps:
       - name: 📥 Checkout
@@ -140,8 +166,11 @@ jobs:
         with:
           python-version: ${{ env.HA_PYTHON_VERSION }}
 
+      # Against the newest Home Assistant CI tests.
       - name: 📦 Install Home Assistant test requirements
-        run: pip install -r requirements_test_ha.txt
+        env:
+          HARNESS: ${{ needs.ha-versions.outputs.newest }}
+        run: pip install -r requirements_test_ha.txt "$HARNESS"
 
       - name: 🔍 Run mypy
         run: mypy custom_components/eero
@@ -254,17 +283,12 @@ jobs:
     name: 🧪 Test HA ${{ matrix.homeassistant }} (Python 3.14)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: lint
+    needs: [lint, ha-versions]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # The minimum declared in hacs.json, and the version the
-          # requirements file pins.
-          - homeassistant: "2026.8.0"
-            phcc: "0.13.354"
-          - homeassistant: "2026.10.0"
-            phcc: "0.13.371"
+      # The minimum declared in hacs.json and the two newest versions. The
+      # rotation workflow (ha-test-rotation.yml) moves them every two months.
+      matrix: ${{ fromJSON(needs.ha-versions.outputs.matrix) }}
 
     steps:
       - name: 📥 Checkout
@@ -277,12 +301,12 @@ jobs:
         with:
           python-version: ${{ env.HA_PYTHON_VERSION }}
 
+      # pytest-homeassistant from 2026.11, pytest-homeassistant-custom-component
+      # before; each brings in its Home Assistant.
       - name: 📦 Install Home Assistant test requirements
         env:
-          PHCC_VERSION: ${{ matrix.phcc }}
-        run: |
-          pip install -r requirements_test_ha.txt
-          pip install "pytest-homeassistant-custom-component==${PHCC_VERSION}"
+          HARNESS: ${{ matrix.harness }}
+        run: pip install -r requirements_test_ha.txt "$HARNESS"
 
       - name: 🔍 Check the installed Home Assistant version
         env:

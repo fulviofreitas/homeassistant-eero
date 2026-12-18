@@ -9,7 +9,7 @@ import logging
 
 import pytest
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from custom_components.eero import async_migrate_entry, async_remove_config_entry_device
 from custom_components.eero.const import (

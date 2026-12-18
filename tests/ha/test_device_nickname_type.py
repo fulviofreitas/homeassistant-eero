@@ -12,7 +12,7 @@ from pathlib import Path
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 import pytest
 import yaml
 

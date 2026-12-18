@@ -11,7 +11,7 @@ from typing import Any
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import UNDEFINED
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 import pytest
 
 import custom_components.eero.binary_sensor

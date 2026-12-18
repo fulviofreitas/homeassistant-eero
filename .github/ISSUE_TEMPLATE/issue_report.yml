@@ -74,7 +74,7 @@ body:
     attributes:
       label: 📦 Versions
       description: Integration version (HACS or `manifest.json`) and Home Assistant version (Settings → About)
-      placeholder: homeassistant-eero 2.3.4, Home Assistant 2026.10.0
+      placeholder: homeassistant-eero 2.3.4, Home Assistant 2026.12.2
     validations:
       required: true
 

@@ -441,9 +441,15 @@ class EeroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self._apply_account_change()
 
         device_registry = dr.async_get(self.hass)
+        entry_id = self._get_reconfigure_entry().entry_id
         names = []
         for network_id in self.missing_networks:
-            device = device_registry.async_get_device(identifiers={(DOMAIN, network_id)})
+            # By identifier and entry: async_get_device is deprecated (it
+            # stops working in 2027.8), as identifiers are now unique only
+            # within a config entry.
+            device = device_registry.async_get_device_by_identifier(
+                (DOMAIN, network_id), entry_id
+            )
             names.append((device and (device.name_by_user or device.name)) or network_id)
 
         return self.async_show_form(

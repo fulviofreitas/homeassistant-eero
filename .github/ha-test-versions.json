@@ -1,0 +1,8 @@
+{
+  "_comment": "Home Assistant versions CI tests against. Managed by .github/scripts/ha_test_versions.py: read it before editing.",
+  "versions": [
+    {"homeassistant": "2026.8.0", "phcc": "0.13.354"},
+    {"homeassistant": "2026.10.4", "phcc": "0.13.375"},
+    {"homeassistant": "2026.12.2"}
+  ]
+}

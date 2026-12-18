@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from custom_components.eero.api import daily as daily_tier
 from custom_components.eero.api import hourly as hourly_tier

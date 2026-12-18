@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
+import re
 import sys
 
 import pytest
 
-# pytest_homeassistant_custom_component registers itself via a pytest11
-# entry point, so it does not need listing in pytest_plugins here (which
-# pytest only allows in a top-level conftest anyway).
+# The test harness (pytest-homeassistant from Home Assistant 2026.11,
+# pytest-homeassistant-custom-component before) registers itself via a
+# pytest11 entry point, so it does not need listing in pytest_plugins here
+# (which pytest only allows in a top-level conftest anyway). Helpers are
+# imported through harness.py, which picks whichever is installed.
 
 # tests/helpers.py (FakeSDK, FakeHTTPSession) lives one directory up; pytest
 # only puts tests/ha on sys.path for modules under this directory.
@@ -45,6 +49,33 @@ NETWORK_URL = f"/2.2/networks/{NETWORK_ID}"
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Every test in this directory needs custom_components loadable."""
     yield
+
+
+# How Home Assistant names this integration when it reports deprecated API
+# usage: "Detected that custom integration 'eero' calls ..." (frame) and
+# "... Please report it to the author of the 'eero' custom integration"
+# (deprecated constants).
+_DEPRECATION_REPORT = re.compile(r"custom integration 'eero'|'eero' custom integration")
+
+
+@pytest.fixture(autouse=True)
+def fail_on_deprecated_api_usage(caplog):
+    """Fail a test during which Home Assistant reports this integration.
+
+    pytest-homeassistant (2026.11 and later) only logs these reports, so a
+    call that stops working in a later Home Assistant would pass unnoticed.
+    """
+    yield
+    reports = sorted(
+        {
+            record.getMessage()
+            for phase in ("setup", "call")
+            for record in caplog.get_records(phase)
+            if record.levelno >= logging.WARNING
+            and _DEPRECATION_REPORT.search(record.getMessage())
+        }
+    )
+    assert not reports, "Deprecated API usage reported:\n" + "\n".join(reports)
 
 
 def network_envelope(**overrides) -> dict:

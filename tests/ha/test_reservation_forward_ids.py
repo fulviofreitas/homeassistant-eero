@@ -8,7 +8,7 @@ forwards sensors; IPs, MACs and the network ID are not.
 from __future__ import annotations
 
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from custom_components.eero.const import DOMAIN, TIER_DAILY
 
