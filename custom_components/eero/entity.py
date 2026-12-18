@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -320,7 +321,8 @@ def resource_device_info(
         suggested_area = resource.location
         sw_version = resource.os_version
         hw_version = resource.model_number
-    device_info = dr.DeviceInfo(
+    info = partial(
+        dr.DeviceInfo,
         entry_type=entry_type,
         hw_version=hw_version,
         identifiers={(DOMAIN, resource.known_id)},
@@ -330,6 +332,10 @@ def resource_device_info(
         suggested_area=suggested_area,
         sw_version=sw_version,
     )
+    # Every field goes to the constructor: DeviceInfo is a dataclass from
+    # Home Assistant 2026.12, and setting a field by key is deprecated (it
+    # stops working in 2027.12). Keyword arguments build the TypedDict of
+    # earlier versions too.
     if not resource.is_network and network is not None:
         # Linked by via_device_id, a device registry ID: the identifier
         # tuple via_device is removed in Home Assistant 2027.8. Left out
@@ -339,8 +345,8 @@ def resource_device_info(
             (DOMAIN, network.known_id), runtime.entry.entry_id
         )
         if network_device is not None:
-            device_info["via_device_id"] = network_device.id
-    return device_info
+            return info(via_device_id=network_device.id)
+    return info()
 
 
 class EeroEntity[DescriptionT: EeroEntityDescription](CoordinatorEntity[EeroTierCoordinator]):

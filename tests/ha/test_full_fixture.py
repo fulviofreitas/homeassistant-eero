@@ -399,3 +399,25 @@ async def test_every_writable_entity_reaches_the_sdk(hass, sdk_factory) -> None:
 
     assert tried > 30
     assert not failures, failures
+
+
+async def test_device_info_is_built_whole(hass, sdk_factory, monkeypatch) -> None:
+    """DeviceInfo is a dataclass from Home Assistant 2026.12, where setting a
+    field by key is deprecated; every field goes to the constructor, and the
+    link to the network's device still lands."""
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.eero import entity as eero_entity
+
+    class ConstructorOnly(dict):
+        def __setitem__(self, key, value):
+            raise AssertionError(f"DeviceInfo field set by key: {key}")
+
+    monkeypatch.setattr(eero_entity.dr, "DeviceInfo", ConstructorOnly)
+    _sdk, entry = await setup_full(hass, sdk_factory)
+
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    network = next(d for d in devices if (DOMAIN, NETWORK_ID) in d.identifiers)
+    linked = [d for d in devices if d.id != network.id]
+    assert linked
+    assert all(d.via_device_id == network.id for d in linked)
