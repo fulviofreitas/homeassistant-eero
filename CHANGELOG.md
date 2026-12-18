@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.6.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.0...v2.6.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **entity:** pass via_device_id to DeviceInfo instead of setting it by key ([#75](https://github.com/fulviofreitas/homeassistant-eero/issues/75)) ([f7332c9](https://github.com/fulviofreitas/homeassistant-eero/commit/f7332c95b38dd816f31d9761f26644e2fafb4fe3))
+
 ## [2.6.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.5.0...v2.6.0) (2026-12-17)
 
 
