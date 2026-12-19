@@ -12,7 +12,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 import custom_components.eero as eero_init
 from custom_components.eero.const import (

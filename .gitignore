@@ -56,6 +56,9 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+# pytest-homeassistant runs Home Assistant with tests/testing_config as its config
+# directory; the integration saves debug responses under its .storage.
+tests/testing_config/
 
 # Translations
 *.mo

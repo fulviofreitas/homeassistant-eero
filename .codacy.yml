@@ -36,11 +36,20 @@ engines:
 
   # Prospector re-runs Bandit (duplicating every B101) and runs pyright in a
   # container without the project's dependencies installed, so every
-  # `import pytest` / `from homeassistant ...` in tests is reported as
-  # unresolved.
+  # `import pytest` / `from homeassistant ...` / `from eero ...` is reported
+  # as unresolved: every Prospector issue Codacy held on custom_components/
+  # was one of these, and a PR that edits an import line fails the quality
+  # gate. Codacy's pyright does not read pyproject.toml, and Codacy can only
+  # turn pyright off as a whole in the coding standard shared with the other
+  # eero repos, where it finds real issues. So Prospector skips
+  # custom_components/ here; each of its tools is covered elsewhere: pyright
+  # and mypy by mypy strict in CI (with Home Assistant installed), pyflakes by
+  # ruff's F rules, mccabe by Lizard, bandit by the Bandit engine, and dodgy
+  # by Bandit's hardcoded-secret rules and Trivy.
   prospector:
     exclude_paths:
       - "tests/**"
+      - "custom_components/**"
 
   # Opengrep's Python rules flag `return` inside module-level lambdas (the
   # parametrize tables) and `assert` in pytest modules that do not import

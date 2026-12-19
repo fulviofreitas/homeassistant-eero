@@ -40,10 +40,10 @@ ignore = [
 "tests/*" = ["ARG001", "ARG002"]
 
 [tool.mypy]
-# Runs in CI against requirements_test_ha.txt's Python 3.14 (see
-# .github/workflows/ci.yml): custom_components/eero's platforms need an HA
-# with BaseScannerEntity, which the 3.13 job's requirements_test.txt does
-# not install.
+# Runs in CI on Python 3.14 against the newest Home Assistant in
+# .github/ha-test-versions.json (see .github/workflows/ci.yml):
+# custom_components/eero's platforms need an HA with BaseScannerEntity, which
+# the 3.13 job's requirements_test.txt does not install.
 python_version = "3.14"
 strict = true
 # custom_components/__init__.py is what keeps the tools from naming the

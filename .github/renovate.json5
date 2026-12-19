@@ -2,11 +2,13 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
   // ============================================================================
-  // Scope: the eero-api SDK only
+  // Scope: the eero-api SDK, and Home Assistant patch releases for the tests
   // ============================================================================
   // The integration pins eero-api exactly in three places that must move
   // together: custom_components/eero/manifest.json (what Home Assistant
-  // installs) and the two test requirement files CI installs. GitHub Actions
+  // installs) and the two test requirement files CI installs. The Home
+  // Assistant versions CI tests against are in .github/ha-test-versions.json;
+  // Renovate only moves them to new patch releases. GitHub Actions
   // updates stay with Dependabot (.github/dependabot.yml), so the
   // github-actions manager is not enabled here.
   extends: ["config:recommended", ":semanticCommits"],
@@ -34,6 +36,16 @@
       managerFilePatterns: ["/^custom_components/eero/manifest\\.json$/"],
       matchStrings: ['"eero-api==(?<currentValue>[^"]+)"'],
       depNameTemplate: "eero-api",
+      datasourceTemplate: "pypi",
+    },
+    // .github/ha-test-versions.json: the Home Assistant versions CI tests
+    // against. Only the legs without "phcc" (2026.11 and later) are matched;
+    // their version is both Home Assistant's and pytest-homeassistant's.
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/ha-test-versions\\.json$/"],
+      matchStrings: ['\\{"homeassistant": "(?<currentValue>[^"]+)"\\}'],
+      depNameTemplate: "pytest-homeassistant",
       datasourceTemplate: "pypi",
     },
   ],
@@ -72,6 +84,24 @@
         "- [eero-api on PyPI](https://pypi.org/project/eero-api/)",
         "- [eero-api releases](https://github.com/fulviofreitas/eero-api/releases)",
       ],
+    },
+
+    // Home Assistant patch releases of the test legs (2026.12.2 to 2026.12.3).
+    // A new month is a minor or major update here, and those stay disabled:
+    // the rotation workflow (.github/workflows/ha-test-rotation.yml) adds new
+    // months and drops old ones. Test-only, so test(deps) cuts no release.
+    {
+      matchDepNames: ["pytest-homeassistant"],
+      matchUpdateTypes: ["patch"],
+      enabled: true,
+      groupName: "Home Assistant test versions",
+      automerge: false,
+      labels: ["dependencies", "area:infra"],
+      reviewers: ["fulviofreitas"],
+      commitMessagePrefix: "test(deps):",
+      commitMessageAction: "test",
+      commitMessageTopic: "Home Assistant",
+      commitMessageExtra: "{{{newVersion}}}",
     },
   ],
 }

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from custom_components.eero.const import (
     CONF_BACKUP_NETWORKS,

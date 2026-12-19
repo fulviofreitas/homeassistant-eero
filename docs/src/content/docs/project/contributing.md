@@ -34,8 +34,10 @@ This page explains how to change the integration or this documentation site, and
    ```bash
    python3.14 -m venv .venv-ha
    source .venv-ha/bin/activate
-   pip install -r requirements_test_ha.txt
+   pip install -r requirements_test_ha.txt "$(python3 .github/scripts/ha_test_versions.py newest)"
    ```
+
+   The second argument installs the test package for the newest Home Assistant version that CI tests, and that version of Home Assistant with it.
 
 4. Create a branch for your change:
 
@@ -43,7 +45,7 @@ This page explains how to change the integration or this documentation site, and
    git checkout -b fix/my-change
    ```
 
-The standalone requirements install `pytest`, `pytest-asyncio`, `ruff`, `eero-api`, `aiohttp`, and a few packages that only the tests use. The Home Assistant requirements install `pytest-homeassistant-custom-component`, `mypy`, and `eero-api`. The pin for `eero-api` lives in `custom_components/eero/manifest.json`, `requirements_test.txt`, and `requirements_test_ha.txt`. Change all three together.
+The standalone requirements install `pytest`, `pytest-asyncio`, `ruff`, `eero-api`, `aiohttp`, and a few packages that only the tests use. The Home Assistant requirements install `mypy` and `eero-api`. The pin for `eero-api` lives in `custom_components/eero/manifest.json`, `requirements_test.txt`, and `requirements_test_ha.txt`. Change all three together.
 
 ## Run the checks
 
@@ -69,8 +71,19 @@ The CI workflow runs these jobs. A failure in any of them blocks the merge.
 5. **Hassfest** runs the Home Assistant integration validator.
 6. **HACS** runs the HACS validation for an integration.
 7. **Tests** runs `pytest -q` with Python 3.13.
-8. **Home Assistant tests** runs `pytest -q tests/ha` with Python 3.14, once for each of Home Assistant 2026.8.0 and 2026.10.0.
+8. **Home Assistant tests** runs `pytest -q tests/ha` with Python 3.14, once for each Home Assistant version in `.github/ha-test-versions.json`. A test fails if Home Assistant logs a deprecation warning for this integration during it.
 9. **CI success** passes only when every job above passed.
+
+### Home Assistant versions
+
+CI tests three Home Assistant versions: the minimum that `hacs.json` declares, and the two newest. Home Assistant 2026.11 and later are tested with `pytest-homeassistant`. Older versions are tested with `pytest-homeassistant-custom-component`, which stopped at Home Assistant 2026.10.4.
+
+The versions move without manual work:
+
+- On the 15th of every month, the **Home Assistant Test Rotation** workflow checks for a new Home Assistant release. Once a release is two months newer than the newest tested version, the workflow opens a pull request that adds it and drops the oldest version above the minimum.
+- Renovate opens a pull request for each new patch release of a tested version.
+
+To raise the minimum, change `hacs.json` and the oldest entry in `.github/ha-test-versions.json` in the same pull request. CI fails if no test version matches the minimum.
 
 A pull request that changes only documentation files, such as Markdown files, the issue templates, and the `docs/` directory, runs only the commit lint job.
 

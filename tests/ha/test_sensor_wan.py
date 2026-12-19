@@ -13,7 +13,7 @@ from eero.exceptions import (
 from homeassistant.config_entries import RELOAD_AFTER_UPDATE_DELAY
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import (
+from harness import (
     MockConfigEntry,
     async_fire_time_changed,
 )

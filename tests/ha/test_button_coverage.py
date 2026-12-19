@@ -14,7 +14,7 @@ from custom_components.eero.const import (
     CONF_WIRELESS_CLIENTS_FILTER,
     DOMAIN,
 )
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from harness import MockConfigEntry
 
 from conftest import NETWORK_ID, entry_data, network_envelope
 
