@@ -39,14 +39,6 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["ARG001", "ARG002"]
 
-[tool.pyright]
-# Not a check this repository runs: Codacy runs pyright through Prospector,
-# without Home Assistant or eero-api installed, so every changed
-# `from homeassistant ...` line was reported as an unresolved import. mypy
-# (below) is the type check, run in CI with both installed.
-reportMissingImports = "none"
-reportMissingModuleSource = "none"
-
 [tool.mypy]
 # Runs in CI on Python 3.14 against the newest Home Assistant in
 # .github/ha-test-versions.json (see .github/workflows/ci.yml):

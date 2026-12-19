@@ -36,13 +36,16 @@ engines:
 
   # Prospector re-runs Bandit (duplicating every B101) and runs pyright in a
   # container without the project's dependencies installed, so every
-  # `import pytest` / `from homeassistant ...` in tests is reported as
-  # unresolved. In custom_components/ the same applies to every
-  # `from homeassistant ...` line; pyproject.toml's [tool.pyright] turns off
-  # pyright's unresolved-import reports there, and its other checks stay on.
+  # `import pytest` / `from homeassistant ...` / `from eero ...` is reported
+  # as unresolved: every Prospector issue Codacy held on custom_components/
+  # was one of these, and a PR that edits an import line fails the quality
+  # gate. Codacy's pyright does not read pyproject.toml, so the reports cannot
+  # be turned off there. mypy strict covers the types in CI with Home
+  # Assistant installed, and Bandit and Pylint run as their own engines.
   prospector:
     exclude_paths:
       - "tests/**"
+      - "custom_components/**"
 
   # Opengrep's Python rules flag `return` inside module-level lambdas (the
   # parametrize tables) and `assert` in pytest modules that do not import
