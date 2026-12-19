@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.6.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.1...v2.6.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* stop using APIs Home Assistant 2026.12 deprecates, and test it in CI ([#77](https://github.com/fulviofreitas/homeassistant-eero/issues/77)) ([9f1aa1e](https://github.com/fulviofreitas/homeassistant-eero/commit/9f1aa1e2c47f90775158cf987f7f4e25ece5a875))
+
 ## [2.6.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.0...v2.6.1) (2026-12-18)
 
 
