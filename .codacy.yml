@@ -37,7 +37,9 @@ engines:
   # Prospector re-runs Bandit (duplicating every B101) and runs pyright in a
   # container without the project's dependencies installed, so every
   # `import pytest` / `from homeassistant ...` in tests is reported as
-  # unresolved.
+  # unresolved. In custom_components/ the same applies to every
+  # `from homeassistant ...` line; pyproject.toml's [tool.pyright] turns off
+  # pyright's unresolved-import reports there, and its other checks stay on.
   prospector:
     exclude_paths:
       - "tests/**"
