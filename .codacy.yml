@@ -39,9 +39,13 @@ engines:
   # `import pytest` / `from homeassistant ...` / `from eero ...` is reported
   # as unresolved: every Prospector issue Codacy held on custom_components/
   # was one of these, and a PR that edits an import line fails the quality
-  # gate. Codacy's pyright does not read pyproject.toml, so the reports cannot
-  # be turned off there. mypy strict covers the types in CI with Home
-  # Assistant installed, and Bandit and Pylint run as their own engines.
+  # gate. Codacy's pyright does not read pyproject.toml, and Codacy can only
+  # turn pyright off as a whole in the coding standard shared with the other
+  # eero repos, where it finds real issues. So Prospector skips
+  # custom_components/ here; each of its tools is covered elsewhere: pyright
+  # and mypy by mypy strict in CI (with Home Assistant installed), pyflakes by
+  # ruff's F rules, mccabe by Lizard, bandit by the Bandit engine, and dodgy
+  # by Bandit's hardcoded-secret rules and Trivy.
   prospector:
     exclude_paths:
       - "tests/**"
