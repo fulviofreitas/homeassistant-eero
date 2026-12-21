@@ -9,3 +9,10 @@
 #     "$(python3 .github/scripts/ha_test_versions.py newest)"
 mypy==2.4.0
 eero-api==8.5.3
+# Not a dependency of this integration: the test package's fixtures patch
+# habluetooth.util.recover_adapter, which habluetooth 10.0.0 (2026-12-20)
+# removed, so every tests/ha test errors at setup with 10.x. Nothing pins it
+# for the test install (Home Assistant pins it only for its own Bluetooth
+# integration), so pip picks the newest. Drop the cap once the test packages
+# stop patching recover_adapter. See #83.
+habluetooth<10
