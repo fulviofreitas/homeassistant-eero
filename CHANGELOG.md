@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.7.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.1...v2.7.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* offer client activity metrics when a clients filter excludes ([#88](https://github.com/fulviofreitas/homeassistant-eero/issues/88)) ([d8c0c24](https://github.com/fulviofreitas/homeassistant-eero/commit/d8c0c2408d918b808032ed9d5e1e07c104789830)), closes [#80](https://github.com/fulviofreitas/homeassistant-eero/issues/80)
+
 ## [2.7.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.0...v2.7.1) (2026-12-21)
 
 
