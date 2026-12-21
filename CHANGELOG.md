@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.7.1](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.0...v2.7.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* stop importing UNDEFINED, which Home Assistant 2026.12 deprecates ([#86](https://github.com/fulviofreitas/homeassistant-eero/issues/86)) ([68f1fbc](https://github.com/fulviofreitas/homeassistant-eero/commit/68f1fbc6814df95edc7c0d225c69e2150680c7b7)), closes [#81](https://github.com/fulviofreitas/homeassistant-eero/issues/81)
+
 ## [2.7.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.2...v2.7.0) (2026-12-21)
 
 
