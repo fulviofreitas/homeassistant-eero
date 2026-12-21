@@ -13,14 +13,22 @@ import pytest
 from harness import MockConfigEntry
 
 from custom_components.eero.const import (
+    CONF_ACTIVITY_CLIENTS,
     CONF_CODE,
+    CONF_FILTER_EXCLUDE,
+    CONF_FILTER_INCLUDE,
     CONF_LOGIN,
     CONF_NETWORKS,
     CONF_SAVE_RESPONSES,
     CONF_TIMEOUT,
     CONF_USER_TOKEN,
+    CONF_WIRED_CLIENTS,
+    CONF_WIRED_CLIENTS_FILTER,
+    CONF_WIRELESS_CLIENTS,
+    CONF_WIRELESS_CLIENTS_FILTER,
     DOMAIN,
 )
+from custom_components.eero.schemas import follows_clients
 
 from conftest import NETWORK_ID, account_envelope, entry_data
 
@@ -331,6 +339,75 @@ async def test_options_flow_happy_path_updates_entry(hass, sdk_factory) -> None:
     assert entry.options[CONF_SCAN_INTERVAL] == 180
     assert entry.options[CONF_TIMEOUT] == 15
     assert entry.options[CONF_SAVE_RESPONSES] is True
+
+
+@pytest.mark.parametrize(
+    ("wired_filter", "wireless_filter", "offered"),
+    [
+        (CONF_FILTER_INCLUDE, CONF_FILTER_INCLUDE, False),
+        (CONF_FILTER_EXCLUDE, CONF_FILTER_INCLUDE, True),
+        (CONF_FILTER_INCLUDE, CONF_FILTER_EXCLUDE, True),
+        (CONF_FILTER_EXCLUDE, CONF_FILTER_EXCLUDE, True),
+    ],
+)
+async def test_options_flow_offers_client_activity_when_a_filter_excludes(
+    hass, sdk_factory, wired_filter: str, wireless_filter: str, offered: bool
+) -> None:
+    """Exclude with an empty list follows every client: offer their activity.
+
+    The include filter with empty lists follows no client, so the clients
+    field stays hidden there (#80).
+    """
+    sdk_factory(
+        {
+            "devices.get_devices": [],
+            "profiles.get_profiles": [],
+            "account.get_account": account_envelope(),
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "resources"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_WIRED_CLIENTS: [],
+            CONF_WIRED_CLIENTS_FILTER: wired_filter,
+            CONF_WIRELESS_CLIENTS: [],
+            CONF_WIRELESS_CLIENTS_FILTER: wireless_filter,
+        },
+    )
+    assert result["step_id"] == "activity"
+    fields = {str(key) for key in result["data_schema"].schema}
+    assert (CONF_ACTIVITY_CLIENTS in fields) is offered
+
+
+@pytest.mark.parametrize(
+    ("resources", "expected"),
+    [
+        # Entries stored before the filters existed: include, by default.
+        ({CONF_WIRED_CLIENTS: [], CONF_WIRELESS_CLIENTS: []}, False),
+        ({CONF_WIRED_CLIENTS: ["1"], CONF_WIRELESS_CLIENTS: []}, True),
+        ({CONF_WIRED_CLIENTS: [], CONF_WIRELESS_CLIENTS: ["2"]}, True),
+        (
+            {
+                CONF_WIRED_CLIENTS: ["1"],
+                CONF_WIRED_CLIENTS_FILTER: CONF_FILTER_EXCLUDE,
+                CONF_WIRELESS_CLIENTS: [],
+                CONF_WIRELESS_CLIENTS_FILTER: CONF_FILTER_INCLUDE,
+            },
+            True,
+        ),
+    ],
+)
+def test_follows_clients(resources: dict, expected: bool) -> None:
+    """A listed client, or any exclude filter, means clients get entities."""
+    assert follows_clients(resources) is expected
 
 
 # -- change account ---------------------------------------------------------

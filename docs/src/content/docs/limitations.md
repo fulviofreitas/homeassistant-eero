@@ -14,7 +14,7 @@ These limits come from the eero cloud API, the eero-api package, or the design o
 ## Events and data
 
 - **App events arrive up to an hour late.** The hourly tier fetches them. Events that happened before Home Assistant started, or while it was stopped, aren't replayed. See [Events](/reference/events/).
-- **Some API formats aren't verified against a real network.** The MLO mode, port, power saving, unprofiled data usage, eeros data usage summary, and app event entities read API fields whose shape hasn't been confirmed on live hardware. They might show unknown values or be missing on some networks. See [Network entities](/reference/entities/network/) and [eero entities](/reference/entities/eero/).
+- **Some API formats aren't verified against a real network.** The MLO mode, port, power saving, unprofiled data usage, eeros data usage summary, client data usage, and app event entities read API fields whose shape hasn't been confirmed on live hardware. They might show unknown values or be missing on some networks. See [Network entities](/reference/entities/network/), [eero entities](/reference/entities/eero/) and [Client device entities](/reference/entities/client/).
 - **Live WAN throughput is a sum of per-device usage.** The WAN download and WAN upload sensors add up the live usage that the eero cloud reports for each connected device after a usage burst. The API has no network-level figure. See [Network entities](/reference/entities/network/).
 
 ## Writes
