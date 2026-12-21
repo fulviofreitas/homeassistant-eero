@@ -85,7 +85,7 @@ The options offered depend on whether the network has eero Plus:
 - **Without eero Plus:** Data Usage (Week), Unprofiled Data Usage Day, Eeros Data Usage Summary Day, App Events, and Unread Notifications.
 - **With eero Plus:** the options above, plus Data Usage (Day), Data Usage (Month), Ad Blocks (Day), Ad Blocks (Week), Ad Blocks (Month), Scans (Day), Scans (Week), Scans (Month), Threat Blocks (Day), Threat Blocks (Week), and Threat Blocks (Month).
 
-The Clients field appears only when at least one wired or wireless client is in the selected list of **Select network resources**. With an **Exclude selected** filter and no clients selected, the field is hidden, even though every client gets entities.
+The Clients field appears whenever clients get entities: when at least one wired or wireless client is in the selected list of **Select network resources**, or when either filter is **Exclude selected**, even with no clients selected.
 
 Unprofiled Data Usage Day, Eeros Data Usage Summary Day, App Events, and Unread Notifications produce an entity only on the network device. Selecting them under profiles or clients still makes the requests, without creating entities.
 

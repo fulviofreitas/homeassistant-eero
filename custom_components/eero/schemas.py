@@ -47,6 +47,7 @@ from .const import (
     CONF_CODE,
     CONF_CONSIDER_HOME,
     CONF_EEROS,
+    CONF_FILTER_EXCLUDE,
     CONF_LOGIN,
     CONF_NETWORKS,
     CONF_PREFIX_NETWORK_NAME,
@@ -323,6 +324,29 @@ def stored_activity_defaults(stored: Mapping[str, Any]) -> ActivityDefaults:
     )
 
 
+def follows_clients(resources: Mapping[str, Any]) -> bool:
+    """Whether the network's resource choices give any client entities.
+
+    The include filter follows only the clients listed. The exclude filter
+    follows every client not listed, so it follows clients even when its
+    list is empty.
+    """
+    return any(
+        (
+            resources.get(filter_key, default) == CONF_FILTER_EXCLUDE
+            or bool(resources.get(clients_key))
+        )
+        for clients_key, filter_key, default in (
+            (CONF_WIRED_CLIENTS, CONF_WIRED_CLIENTS_FILTER, DEFAULT_WIRED_CLIENTS_FILTER),
+            (
+                CONF_WIRELESS_CLIENTS,
+                CONF_WIRELESS_CLIENTS_FILTER,
+                DEFAULT_WIRELESS_CLIENTS_FILTER,
+            ),
+        )
+    )
+
+
 def activity_schema(
     network: EeroNetwork, resources: Mapping[str, Any], defaults: ActivityDefaults
 ) -> vol.Schema:
@@ -346,7 +370,7 @@ def activity_schema(
         schema[vol.Optional(CONF_ACTIVITY_PROFILES, default=defaults.profiles)] = (
             _activity_dropdown(activity_options)
         )
-    if any([resources[CONF_WIRED_CLIENTS], resources[CONF_WIRELESS_CLIENTS]]):
+    if follows_clients(resources):
         schema[vol.Optional(CONF_ACTIVITY_CLIENTS, default=defaults.clients)] = (
             _activity_dropdown(activity_options)
         )

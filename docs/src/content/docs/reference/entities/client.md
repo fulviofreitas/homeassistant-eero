@@ -42,7 +42,7 @@ A wired client has 24 entities at most, and a wireless client has 25. The wirele
 
 ### Activity sensors
 
-Each activity sensor exists only when you select its metric in the activity metrics step for clients. The clients option in that step appears only when at least one wired or wireless client is in the selected list. With the exclude filter and no clients selected, the option is hidden, even though every client gets entities. All of these sensors use the hourly tier and are diagnostic.
+Each activity sensor exists only when you select its metric in the activity metrics step for clients. The clients option in that step appears whenever clients get entities: when at least one wired or wireless client is in the selected list, or when either filter is set to exclude, even with no clients selected. All of these sensors use the hourly tier and are diagnostic.
 
 | Entity (wired example) | Entity ID | Metric key | Unit and class | Attributes | Tags and gates |
 | --- | --- | --- | --- | --- | --- |
