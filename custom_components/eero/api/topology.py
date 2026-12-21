@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 def _resolve_upstream(eero: EeroDevice, eeros: list[EeroDevice]) -> EeroDevice | None:
     """Return the one other eero that is this eero's upstream, or None."""
-    if eero.is_gateway is True:
+    if eero.mesh_root:
         return None
     others = [other for other in eeros if other is not eero]
     if (url := eero.upstream_url) is not None:

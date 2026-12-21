@@ -134,13 +134,18 @@ class EeroDevice(EeroResource):
         return self.data.get("mac_address")
 
     @property
+    def mesh_root(self) -> bool:
+        """True only for the gateway, the root of the mesh; a missing flag is False."""
+        return self.data.get("gateway") is True
+
+    @property
     def mesh_connection_strength(self) -> int | None:
         """Backhaul strength in bars (0 to 5); None unless the backhaul is wireless.
 
         eero reports 5 bars on a wired node too, so it only means something
         over a wireless backhaul. The gateway has no mesh backhaul at all.
         """
-        if self.is_gateway is True or self.backhaul_type != "wireless":
+        if self.mesh_root or self.backhaul_type != "wireless":
             return None
         bars = self.data.get("mesh_quality_bars")
         if isinstance(bars, int) and not isinstance(bars, bool) and 0 <= bars <= 5:
@@ -250,7 +255,7 @@ class EeroDevice(EeroResource):
     @property
     def upstream_name(self) -> str | None:
         """Parent's name as this eero reports it, unresolved; None on the gateway."""
-        if self.is_gateway is True:
+        if self.mesh_root:
             return None
         if self.backhaul_type == "wireless":
             name = self._wireless_upstream_node.get("name")
@@ -270,7 +275,7 @@ class EeroDevice(EeroResource):
     @property
     def upstream_url(self) -> str | None:
         """Parent's URL when a wired node reports one; None otherwise."""
-        if self.is_gateway is True or self.backhaul_type != "wired":
+        if self.mesh_root or self.backhaul_type != "wired":
             return None
         url = self._wan_eero_metadata.get("url")
         return url if isinstance(url, str) and url else None
