@@ -10,7 +10,7 @@ from types import ModuleType
 from typing import Any
 
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED
+from homeassistant.helpers.entity import EntityDescription
 from harness import MockConfigEntry
 import pytest
 
@@ -65,6 +65,9 @@ def _load(path: Path) -> dict:
 
 
 STRINGS = _load(COMPONENT / "strings.json")
+# Whatever Home Assistant uses for "no name given": UNDEFINED up to 2026.11,
+# Undefined from 2026.12. Read from a description so neither name is imported.
+_NAME_NOT_SET = EntityDescription(key="default").name
 
 
 def _descriptions(platform: str) -> list[Any]:
@@ -101,7 +104,7 @@ def test_every_description_names_itself_through_strings_json(platform: str) -> N
     assert descriptions, platform
     translations = STRINGS["entity"].get(platform, {})
     for description in descriptions:
-        assert description.name is UNDEFINED, (
+        assert description.name is _NAME_NOT_SET, (
             f"{platform}.{description.key} still sets a literal name"
         )
         assert description.icon is None, f"{platform}.{description.key} sets icon="

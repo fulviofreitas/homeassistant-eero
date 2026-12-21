@@ -15,6 +15,45 @@ import pytest
 # (which pytest only allows in a top-level conftest anyway). Helpers are
 # imported through harness.py, which picks whichever is installed.
 
+# How Home Assistant names this integration when it reports deprecated API
+# usage: "Detected that custom integration 'eero' calls ..." (frame) and
+# "... Please report it to the author of the 'eero' custom integration"
+# (deprecated constants).
+_DEPRECATION_REPORT = re.compile(r"custom integration 'eero'|'eero' custom integration")
+
+
+class _ImportTimeReports(logging.Handler):
+    """Collect the reports logged while test modules are imported.
+
+    A deprecated name imported at module level (from homeassistant... import
+    X) is reported once, when the module is first imported: during
+    collection, before any test runs, so caplog never sees it.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.reports: set[str] = set()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if _DEPRECATION_REPORT.search(message := record.getMessage()):
+            self.reports.add(message)
+
+
+# Installed before the integration is first imported, just below.
+_IMPORT_TIME_REPORTS = _ImportTimeReports()
+logging.getLogger().addHandler(_IMPORT_TIME_REPORTS)
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Stop the run if importing the integration or its tests reported it."""
+    logging.getLogger().removeHandler(_IMPORT_TIME_REPORTS)
+    if reports := sorted(_IMPORT_TIME_REPORTS.reports):
+        pytest.exit(
+            "Deprecated API usage reported at import:\n" + "\n".join(reports),
+            returncode=1,
+        )
+
+
 # tests/helpers.py (FakeSDK, FakeHTTPSession) lives one directory up; pytest
 # only puts tests/ha on sys.path for modules under this directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,13 +88,6 @@ NETWORK_URL = f"/2.2/networks/{NETWORK_ID}"
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Every test in this directory needs custom_components loadable."""
     yield
-
-
-# How Home Assistant names this integration when it reports deprecated API
-# usage: "Detected that custom integration 'eero' calls ..." (frame) and
-# "... Please report it to the author of the 'eero' custom integration"
-# (deprecated constants).
-_DEPRECATION_REPORT = re.compile(r"custom integration 'eero'|'eero' custom integration")
 
 
 @pytest.fixture(autouse=True)
