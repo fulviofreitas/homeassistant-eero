@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.7.0](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.2...v2.7.0) (2026-12-21)
+
+
+### Features
+
+* **sensor:** add mesh topology sensors for eero nodes ([#82](https://github.com/fulviofreitas/homeassistant-eero/issues/82)) ([51538ce](https://github.com/fulviofreitas/homeassistant-eero/commit/51538ceec7c007396e05c3f225c74a1e3b4dde7d)), closes [#79](https://github.com/fulviofreitas/homeassistant-eero/issues/79)
+
 ## [2.6.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.6.1...v2.6.2) (2026-12-19)
 
 
