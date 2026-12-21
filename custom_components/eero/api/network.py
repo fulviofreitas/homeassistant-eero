@@ -31,6 +31,7 @@ from .eero import EeroDevice, EeroDeviceBeacon
 from .firmware import EeroFirmware
 from .profile import EeroProfile
 from .resource import EeroResource
+from .topology import MeshTopology
 from .util import dns_policies_enabled, premium_ok
 
 if TYPE_CHECKING:
@@ -1461,6 +1462,11 @@ class EeroNetwork(EeroResource):
             self.api.sdk.profiles.create_profile(self.known_id, name),
             name=f"{self.url}/profiles",
         )
+
+    @cached_property
+    def mesh_topology(self) -> MeshTopology:
+        """Upstream/downstream links between this network's eeros, built once per tree."""
+        return MeshTopology.build(self.eeros)
 
     @cached_property
     def resources(

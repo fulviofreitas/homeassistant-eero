@@ -1178,6 +1178,33 @@
                         "name": "Pausas programadas"
                     }
                 }
+            },
+            "backhaul_type": {
+                "name": "Tipo de backhaul",
+                "state": {
+                    "wired": "Com fio",
+                    "wireless": "Sem fio"
+                }
+            },
+            "mesh_connection_strength": {
+                "name": "Intensidade da conexão da malha"
+            },
+            "upstream_node": {
+                "name": "Nó upstream",
+                "state_attributes": {
+                    "upstream_eero_id": {
+                        "name": "ID do eero upstream"
+                    },
+                    "backhaul_radio": {
+                        "name": "Rádio do backhaul"
+                    },
+                    "connection_method": {
+                        "name": "Método de conexão"
+                    },
+                    "downstream_nodes": {
+                        "name": "Nós downstream"
+                    }
+                }
             }
         },
         "switch": {

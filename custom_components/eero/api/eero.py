@@ -86,6 +86,39 @@ class EeroDevice(EeroResource):
         return (None, None)
 
     @property
+    def backhaul_radio(self) -> str | None:
+        """Radio band of the wireless backhaul, e.g. "6GHz"; None unless wireless."""
+        if self.backhaul_type != "wireless":
+            return None
+        radio = self._wireless_upstream_node.get("primary_mesh_radio")
+        return radio if isinstance(radio, str) and radio else None
+
+    @property
+    def backhaul_type(self) -> str | None:
+        """How this eero reaches the mesh: "wired", "wireless", or None if unknown."""
+        wired = self.data.get("wired")
+        if isinstance(wired, bool):
+            return "wired" if wired else "wireless"
+        connection_type = self.data.get("connection_type")
+        if isinstance(connection_type, str):
+            value = connection_type.lower()
+            if value in ("wired", "wireless"):
+                return value
+        return None
+
+    @property
+    def downstream_nodes(self) -> list[str]:
+        """Locations of the eeros resolved as downstream of this one, sorted.
+
+        One entry per child: two children with the same name are both listed.
+        """
+        return sorted(
+            child.location
+            for child in self.network.mesh_topology.downstream_of(self)
+            if isinstance(child.location, str)
+        )
+
+    @property
     def is_gateway(self) -> bool | None:
         """Is gateway."""
         return self.data.get("gateway")
@@ -99,6 +132,20 @@ class EeroDevice(EeroResource):
     def mac_address(self) -> str | None:
         """MAC address."""
         return self.data.get("mac_address")
+
+    @property
+    def mesh_connection_strength(self) -> int | None:
+        """Backhaul strength in bars (0 to 5); None unless the backhaul is wireless.
+
+        eero reports 5 bars on a wired node too, so it only means something
+        over a wireless backhaul. The gateway has no mesh backhaul at all.
+        """
+        if self.is_gateway is True or self.backhaul_type != "wireless":
+            return None
+        bars = self.data.get("mesh_quality_bars")
+        if isinstance(bars, int) and not isinstance(bars, bool) and 0 <= bars <= 5:
+            return bars
+        return None
 
     @property
     def model(self) -> str | None:
@@ -194,6 +241,74 @@ class EeroDevice(EeroResource):
     def update_available(self) -> bool | None:
         """Update available."""
         return self.data.get("update_available")
+
+    @property
+    def upstream_eero(self) -> EeroDevice | None:
+        """The eero resolved as this one's parent, or None (gateway, ambiguous, unknown)."""
+        return self.network.mesh_topology.upstream_of(self)
+
+    @property
+    def upstream_name(self) -> str | None:
+        """Parent's name as this eero reports it, unresolved; None on the gateway."""
+        if self.is_gateway is True:
+            return None
+        if self.backhaul_type == "wireless":
+            name = self._wireless_upstream_node.get("name")
+        elif self.backhaul_type == "wired":
+            name = self._wan_eero_metadata.get("location")
+        else:
+            return None
+        return name if isinstance(name, str) and name else None
+
+    @property
+    def upstream_node(self) -> str | None:
+        """Location of the resolved parent eero, or None."""
+        if (parent := self.upstream_eero) is None:
+            return None
+        return parent.location if isinstance(parent.location, str) else None
+
+    @property
+    def upstream_url(self) -> str | None:
+        """Parent's URL when a wired node reports one; None otherwise."""
+        if self.is_gateway is True or self.backhaul_type != "wired":
+            return None
+        url = self._wan_eero_metadata.get("url")
+        return url if isinstance(url, str) and url else None
+
+    @property
+    def _wan_eero_neighbor(self) -> dict[str, Any]:
+        """The ethernet status entry for the uplink to another eero, or {}.
+
+        isLeafWiredToUpstream is not required: it was false on a real uplink.
+        """
+        ethernet_status = self.data.get("ethernet_status")
+        statuses = ethernet_status.get("statuses") if isinstance(ethernet_status, dict) else None
+        if not isinstance(statuses, list):
+            return {}
+        for status in statuses:
+            if not isinstance(status, dict):
+                continue
+            neighbor = status.get("neighbor")
+            if (
+                isinstance(neighbor, dict)
+                and neighbor.get("type") == "EERO"
+                and status.get("isWanPort") is True
+                and status.get("hasCarrier") is not False
+            ):
+                return neighbor
+        return {}
+
+    @property
+    def _wan_eero_metadata(self) -> dict[str, Any]:
+        """Metadata (location, url) of the uplink's neighbor eero, or {}."""
+        metadata = self._wan_eero_neighbor.get("metadata")
+        return metadata if isinstance(metadata, dict) else {}
+
+    @property
+    def _wireless_upstream_node(self) -> dict[str, Any]:
+        """The wireless_upstream_node block, or {}."""
+        node = self.data.get("wireless_upstream_node")
+        return node if isinstance(node, dict) else {}
 
     @property
     def url_led(self) -> str | None:

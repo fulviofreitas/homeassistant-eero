@@ -101,6 +101,19 @@
             },
             "scheduled_pause_count": {
                 "default": "mdi:calendar-clock"
+            },
+            "backhaul_type": {
+                "default": "mdi:lan-connect",
+                "state": {
+                    "wired": "mdi:ethernet-cable",
+                    "wireless": "mdi:wifi"
+                }
+            },
+            "mesh_connection_strength": {
+                "default": "mdi:signal"
+            },
+            "upstream_node": {
+                "default": "mdi:family-tree"
             }
         },
         "select": {
