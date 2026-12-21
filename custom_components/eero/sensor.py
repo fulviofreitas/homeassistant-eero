@@ -218,6 +218,12 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         tier=TIER_HOURLY,
     ),
     EeroSensorEntityDescription(
+        key="backhaul_type",
+        translation_key="backhaul_type",
+        device_class=SensorDeviceClass.ENUM,
+        options=["wired", "wireless"],
+    ),
+    EeroSensorEntityDescription(
         key="blocked_day",
         translation_key="blocked_day",
         native_unit_of_measurement="threats",
@@ -370,6 +376,12 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         device_class=SensorDeviceClass.TIMESTAMP,
     ),
     EeroSensorEntityDescription(
+        key="mesh_connection_strength",
+        translation_key="mesh_connection_strength",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="bars",
+    ),
+    EeroSensorEntityDescription(
         key="public_ip",
         translation_key="public_ip",
     ),
@@ -430,6 +442,16 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
     EeroSensorEntityDescription(
         key="status",
         translation_key="status",
+    ),
+    EeroSensorEntityDescription(
+        key="upstream_node",
+        translation_key="upstream_node",
+        extra_attrs={
+            "upstream_eero_id": lambda resource: getattr(resource.upstream_eero, "id", None),
+            "backhaul_radio": attrgetter("backhaul_radio"),
+            "connection_method": attrgetter("backhaul_type"),
+            "downstream_nodes": attrgetter("downstream_nodes"),
+        },
     ),
     EeroSensorEntityDescription(
         key="usage_down",

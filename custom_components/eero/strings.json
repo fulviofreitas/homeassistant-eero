@@ -1178,6 +1178,33 @@
                         "name": "Scheduled pauses"
                     }
                 }
+            },
+            "backhaul_type": {
+                "name": "Backhaul type",
+                "state": {
+                    "wired": "Wired",
+                    "wireless": "Wireless"
+                }
+            },
+            "mesh_connection_strength": {
+                "name": "Mesh connection strength"
+            },
+            "upstream_node": {
+                "name": "Upstream node",
+                "state_attributes": {
+                    "upstream_eero_id": {
+                        "name": "Upstream eero ID"
+                    },
+                    "backhaul_radio": {
+                        "name": "Backhaul radio"
+                    },
+                    "connection_method": {
+                        "name": "Connection method"
+                    },
+                    "downstream_nodes": {
+                        "name": "Downstream nodes"
+                    }
+                }
             }
         },
         "switch": {

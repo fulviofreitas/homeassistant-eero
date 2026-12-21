@@ -5,7 +5,7 @@ description: The nightlight entities the integration adds to an eero Beacon, nam
 
 An eero Beacon is an eero whose model is `eero Beacon`. It has every entity on the [eero gateway or extender](/reference/entities/eero/) page, and the entities below. Those entities use the same device name and entity ID pattern. For a Beacon named `Living Room` on the network `Home`, the nightlight mode is `select.home_living_room_nightlight_mode`.
 
-The Beacon has 9 entities in the base set: 5 from the eero set, plus 4 nightlight entities. Its activity data usage sensors and port entities add to that count, as they do for any eero. See [Entities overview](/reference/entities/overview/) for the tags and gates.
+The Beacon has 12 entities in the base set: 8 from the eero set, plus 4 nightlight entities. Its activity data usage sensors and port entities add to that count, as they do for any eero. See [Entities overview](/reference/entities/overview/) for the tags and gates.
 
 ## Numbers
 
