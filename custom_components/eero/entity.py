@@ -13,7 +13,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import EeroAuthenticationException, EeroException
@@ -46,6 +45,11 @@ from .coordinator import EeroConfigEntry, EeroRuntime, EeroTierCoordinator
 from .util import client_allowed, resource_supports
 
 _LOGGER = logging.getLogger(__name__)
+
+# "Not passed" marker for async_write. Home Assistant's own sentinel was
+# renamed in 2026.12 (UNDEFINED, removed in 2027.12, became Undefined, which
+# older releases lack), and this one never leaves the module.
+_UNSET: Any = object()
 
 KIND_NETWORK = "network"
 KIND_BACKUP_NETWORKS = "backup_networks"
@@ -477,8 +481,8 @@ class EeroEntity[DescriptionT: EeroEntityDescription](CoordinatorEntity[EeroTier
         self,
         method: str,
         *args: Any,
-        current: Any = UNDEFINED,
-        target: Any = UNDEFINED,
+        current: Any = _UNSET,
+        target: Any = _UNSET,
         resource: EeroResource | None = None,
     ) -> None:
         """Call <resource>.<method>(*args), refresh the tier, map SDK errors.
@@ -494,7 +498,7 @@ class EeroEntity[DescriptionT: EeroEntityDescription](CoordinatorEntity[EeroTier
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="resource_unavailable"
             )
-        if target is not UNDEFINED and current == target:
+        if target is not _UNSET and current == target:
             # The value is not logged: some targets are secrets.
             _LOGGER.debug("Skipping %s on %s: no change", method, self.entity_id)
             return
