@@ -88,7 +88,7 @@ jobs:
           fetch-depth: 0
 
       - name: 📝 Validate commits
-        uses: fulviofreitas/workflow-arsenal/.github/actions/commitlint@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
+        uses: fulviofreitas/workflow-arsenal/.github/actions/commitlint@b776a4a4406bbf57c5760f5279c95377cf9ffec3 # v1.1.0
         with:
           from-sha: ${{ github.event.pull_request.base.sha }}
           to-sha: ${{ github.event.pull_request.head.sha }}
@@ -200,7 +200,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: 🛡️ Run security scan
-        uses: fulviofreitas/workflow-arsenal/.github/actions/security-semgrep@6cd3fe0adc3d6fc196ebd3819005786f60f75e6a # v1.0.1
+        uses: fulviofreitas/workflow-arsenal/.github/actions/security-semgrep@b776a4a4406bbf57c5760f5279c95377cf9ffec3 # v1.1.0
         with:
           config: "p/python p/security-audit"
           target-path: "custom_components/"
