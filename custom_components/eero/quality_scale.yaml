@@ -21,9 +21,9 @@ rules:
   brands:
     status: done
     comment: >-
-      The brand image ships with the integration in brand/ (icon.png, which
-      Home Assistant also uses as the logo), where Home Assistant serves it
-      for custom integrations and HACS validation accepts it.
+      An original router icon ships with the integration in brand/ (icon.png
+      and icon@2x.png), where Home Assistant serves it for custom
+      integrations, also as the logo, and HACS validation accepts it.
   common-modules:
     status: done
     comment: >-
