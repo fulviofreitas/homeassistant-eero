@@ -2,10 +2,17 @@
   "domain": "eero",
   "name": "eero",
   "after_dependencies": [],
+  "categories": [
+    "computers_network.routers_network",
+    "presence_location.network_presence"
+  ],
   "codeowners": [
     "@fulviofreitas"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [],
   "documentation": "https://homeassistant-eero-docs.pages.dev/",
   "integration_type": "hub",
