@@ -132,7 +132,7 @@ see [Deployment](#deployment).
 | Image | Decision |
 |---|---|
 | `src/assets/logo.svg`, `public/favicon.svg` | Used. eero-api's original mark (prompt chevron and mesh nodes). Checked visually: no personal data and no eero or Amazon marks. |
-| `custom_components/eero/brand/icon.png`, `logo.png` | Rejected for the site. They show a shield with a stylized "e" and a Wi-Fi symbol; that they're original artwork can't be confirmed, and they resemble eero's brand. They aren't used anywhere on the site. |
+| `custom_components/eero/brand/icon.png` | Rejected for the site. It shows a shield with a stylized "e" and a Wi-Fi symbol; that it's original artwork can't be confirmed, and it resembles eero's brand. It isn't used anywhere on the site. |
 | `metrics.repository.svg` | Not used. It's a README metrics image, not documentation. It's no longer on `main`: the metrics workflow commits it to the `metrics` branch. |
 
 No screenshots of Home Assistant or the eero app appear on the site.
