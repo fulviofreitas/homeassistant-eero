@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.7.3](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.2...v2.7.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* add Marketplace categories and an original integration icon ([#92](https://github.com/fulviofreitas/homeassistant-eero/issues/92)) ([cab24e6](https://github.com/fulviofreitas/homeassistant-eero/commit/cab24e659cad13b80639d1c25da278a37f305009))
+
 ## [2.7.2](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.1...v2.7.2) (2026-12-21)
 
 
