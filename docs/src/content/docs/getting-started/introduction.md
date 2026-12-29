@@ -72,5 +72,5 @@ The project also credits these projects:
 ## Next steps
 
 - [Prerequisites](/getting-started/prerequisites/): check the Home Assistant version and the account requirements.
-- [Installation](/installation/): install the integration with HACS or by hand.
+- [Installation](/installation/): install the integration from the Marketplace, with HACS, or by hand.
 - [Quick start](/getting-started/quick-start/): add the integration and find your first entities.

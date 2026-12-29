@@ -1,29 +1,29 @@
 ---
 /*
- * Two install methods side by side: HACS (primary) and manual. The custom
+ * Two install methods side by side: Marketplace or HACS (primary) and manual. The custom
  * repository URL uses Expressive Code's copy button. Zero client-side JS of
  * our own.
  */
 import { Code } from '@astrojs/starlight/components';
 
-const hacsLink =
+const marketplaceLink =
 	'https://my.home-assistant.io/redirect/hacs_repository/?owner=fulviofreitas&repository=homeassistant-eero&category=integration';
 const repoUrl = 'https://github.com/fulviofreitas/homeassistant-eero';
 const releaseUrl = 'https://github.com/fulviofreitas/homeassistant-eero/releases/latest';
 ---
 
 <div class="ea-install not-content" role="group" aria-label="Install methods">
-	<section class="ea-install__card ea-install__card--primary" aria-labelledby="ea-install-hacs">
+	<section class="ea-install__card ea-install__card--primary" aria-labelledby="ea-install-marketplace">
 		<header class="ea-install__head">
-			<span class="ea-install__tool">HACS</span>
-			<h3 id="ea-install-hacs" class="ea-install__title">Install with HACS</h3>
+			<span class="ea-install__tool">Marketplace</span>
+			<h3 id="ea-install-marketplace" class="ea-install__title">Install from the Marketplace</h3>
 		</header>
-		<p class="ea-install__text">Add this custom repository in HACS with type <strong>Integration</strong>, download the integration, and restart Home Assistant.</p>
+		<p class="ea-install__text">In <strong>Settings</strong> &gt; <strong>Marketplace</strong>, select <strong>Add from link</strong>, enter this repository, and install it. Before Home Assistant 2026.11, add it in HACS as a custom repository with type <strong>Integration</strong>.</p>
 		<div class="ea-install__code">
 			<Code code={repoUrl} lang="text" frame="none" />
 		</div>
 		<div class="ea-install__actions">
-			<a class="ea-install__button" href={hacsLink} target="_blank" rel="noopener">Open in HACS</a>
+			<a class="ea-install__button" href={marketplaceLink} target="_blank" rel="noopener">Open in Home Assistant</a>
 			<a class="ea-install__more" href="/installation/">Installation details</a>
 		</div>
 	</section>

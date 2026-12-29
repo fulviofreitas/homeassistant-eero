@@ -5,7 +5,7 @@ description: Collect the information a bug report needs for the eero integration
 
 **Goal:** collect debug logs, diagnostics, and, when needed, saved API responses, then file an issue with the details a maintainer needs.
 
-**Prerequisites:** the integration installed and set up. Make a note of your Home Assistant version and the integration version. The integration version is shown in HACS, and it is the `version` field of `custom_components/eero/manifest.json`.
+**Prerequisites:** the integration installed and set up. Make a note of your Home Assistant version and the integration version. The integration version is shown in the Marketplace or HACS, and it is the `version` field of `custom_components/eero/manifest.json`.
 
 ## Enable debug logging
 

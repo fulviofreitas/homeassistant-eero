@@ -11,7 +11,7 @@ export default defineConfig({
 		starlight({
 			title: 'homeassistant-eero',
 			description:
-				'Unofficial Home Assistant integration for eero mesh Wi-Fi networks: install it through HACS, choose networks, eeros, profiles, and devices, and automate them with entities and actions.',
+				'Unofficial Home Assistant integration for eero mesh Wi-Fi networks: install it from the Marketplace or HACS, choose networks, eeros, profiles, and devices, and automate them with entities and actions.',
 			social: [
 				{
 					icon: 'github',
@@ -60,7 +60,7 @@ export default defineConfig({
 					description:
 						'homeassistant-eero is an unofficial Home Assistant custom integration (domain `eero`) for eero mesh Wi-Fi networks. It polls the eero cloud through the eero-api Python package and creates devices and entities for networks, eeros, profiles, client devices, and backup networks, plus `eero.*` actions for blocked apps, DHCP reservations, port forwards, and custom DNS.',
 					details:
-						'- Install through HACS as a custom repository, or copy `custom_components/eero/` by hand. Requires Home Assistant 2026.8.0 or later.\n- Accounts that sign in with Amazon are not supported; add an email or phone-number account as a network admin instead.\n- The integration polls the eero cloud in three tiers (fast, hourly, daily); it has no local API and no push updates.\n- `eero.set_custom_dns` and the Local DNS Caching switch restart every eero in the mesh. Read the custom DNS guide before automating them.\n- Content filters, ad blocking, advanced security, dynamic DNS, backup networks, and most activity metrics need an eero Plus subscription.',
+						'- Install from the Home Assistant Marketplace (2026.11 or later) or through HACS (earlier versions), or copy `custom_components/eero/` by hand. Requires Home Assistant 2026.8.0 or later.\n- Accounts that sign in with Amazon are not supported; add an email or phone-number account as a network admin instead.\n- The integration polls the eero cloud in three tiers (fast, hourly, daily); it has no local API and no push updates.\n- `eero.set_custom_dns` and the Local DNS Caching switch restart every eero in the mesh. Read the custom DNS guide before automating them.\n- Content filters, ad blocking, advanced security, dynamic DNS, backup networks, and most activity metrics need an eero Plus subscription.',
 					customSets: [
 						{
 							label: 'Guides',
