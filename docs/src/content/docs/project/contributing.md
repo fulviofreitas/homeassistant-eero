@@ -136,7 +136,7 @@ If your change adds, removes, or renames entities, list them in the pull request
 
 ## Releases
 
-Releases are automated. Release-please reads the Conventional Commits on `main`, updates the version and the changelog, and creates the release. A release workflow builds the `eero.zip` file that HACS installs.
+Releases are automated. Release-please reads the Conventional Commits on `main`, updates the version and the changelog, and creates the release. A release workflow builds the `eero.zip` file that the Marketplace and HACS install.
 
 ## Work on the documentation site
 

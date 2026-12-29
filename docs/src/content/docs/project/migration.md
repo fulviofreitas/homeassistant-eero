@@ -1,15 +1,25 @@
 ---
 title: Migration and upgrades
-description: How to upgrade homeassistant-eero through HACS, what happens to existing config entries, and the breaking changes, renamed or removed items, and required actions for each release from 2.4.0 back to 1.9.0, newest first, taken from the project changelog.
+description: How to upgrade homeassistant-eero through the Marketplace or HACS, what happens to existing config entries, and the breaking changes, renamed or removed items, and required actions for each release from 2.4.0 back to 1.9.0, newest first, taken from the project changelog.
 ---
 
 This page lists what changed in each release that affects an existing installation, newest first. The full history is in the [changelog](https://github.com/fulviofreitas/homeassistant-eero/blob/main/CHANGELOG.md). Version numbers in this page refer to the integration's `manifest.json` version.
 
-## Upgrade through HACS
+## Upgrade the integration
 
-1. Check that your Home Assistant version is 2026.8.0 or later. The integration requires it.
-2. In HACS, open **eero**. HACS shows an update when a new release is available.
-3. Select **Download** (or **Update**), and then restart Home Assistant.
+Check that your Home Assistant version is 2026.8.0 or later. The integration requires it.
+
+On Home Assistant 2026.11 or later:
+
+1. Go to **Settings** > **Updates** and open the **eero** update.
+2. Install the update, and then restart Home Assistant.
+
+On an earlier version, with HACS:
+
+1. In HACS, open **eero**. HACS shows an update when a new release is available.
+2. Select **Download** (or **Update**), and then restart Home Assistant.
+
+If you installed the integration with HACS and then update Home Assistant to 2026.11 or later, the Marketplace takes it over. You do not need to install it again.
 
 The integration upgrades each config entry when it sets up. An entry from data version 1 gets its per-network resource selections rebuilt from the device registry. An entry from data version 2 gets its per-network miscellaneous options built from the former flat options. An entry with a data version newer than 3 does not load.
 
@@ -141,5 +151,24 @@ The CHANGELOG records no renamed entities in the 2.x releases. It states that En
 ## Moving from the upstream integrations
 
 This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home-assistant-eero), which is an audited fork of [schmittx/home-assistant-eero](https://github.com/schmittx/home-assistant-eero) taken at version 1.8.1. The sources describe that history, but they do not describe a migration path from either upstream integration. Their only statement about unique IDs concerns upgrading from the 1.9.x releases of this fork to 2.0.0: the unique IDs are unchanged, so entities, history, and automations carry over.
+
+### Remove the other version first
+
+All three integrations use the domain `eero`, and Home Assistant can hold only one integration for each domain. While the `lpleva` or `schmittx` version is installed, the Marketplace refuses to install this one.
+
+:::caution[Deletes devices and entities]
+Removing the other version also deletes its devices and entities, so you can lose the names and areas you gave them. Before you start, [create a backup](https://www.home-assistant.io/common-tasks/general/#backups) and note the entity IDs that your automations and dashboards use.
+:::
+
+On Home Assistant 2026.11 or later:
+
+1. Go to **Settings** > **Marketplace** and open the page of the eero integration you have installed.
+2. Open the menu (three dots), select **Uninstall**, and then select **Delete and uninstall**.
+3. Restart Home Assistant.
+4. [Install this integration](/installation/), and then [add it again](/getting-started/quick-start/).
+
+On an earlier version with HACS, or if you copied the files by hand, follow [Remove the integration](/installation/#remove-the-integration) for the version you have, and then continue from step 4.
+
+### After the move
 
 If you move from an upstream integration, check your entities and automations after the first setup. The sources do not say which of their entity IDs match the ones this integration creates.

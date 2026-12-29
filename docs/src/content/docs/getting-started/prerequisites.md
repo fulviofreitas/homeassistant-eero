@@ -45,5 +45,5 @@ Without the subscription, the integration does not create the dependent entities
 
 ## Next steps
 
-- [Installation](/installation/): install the integration with HACS or by hand.
+- [Installation](/installation/): install the integration from the Marketplace, with HACS, or by hand.
 - [Quick start](/getting-started/quick-start/): add the integration and sign in.
