@@ -309,7 +309,9 @@ def registered(hass, entry):
     return registry, er.async_entries_for_config_entry(registry, entry.entry_id)
 
 
-async def test_every_description_key_produces_an_entity(hass, sdk_factory) -> None:
+async def test_every_description_key_produces_an_entity(
+    hass, sdk_factory, all_controls
+) -> None:
     """A missing (platform, key) is a description no entity is ever created from."""
     _sdk, entry = await setup_full(hass, sdk_factory)
     _registry, entities = registered(hass, entry)
@@ -336,7 +338,9 @@ def is_write(call) -> bool:
     return not method.startswith(("get", "list", "has_"))
 
 
-async def test_every_writable_entity_reaches_the_sdk(hass, sdk_factory) -> None:
+async def test_every_writable_entity_reaches_the_sdk(
+    hass, sdk_factory, all_controls
+) -> None:
     sdk, entry = await setup_full(hass, sdk_factory)
     registry, entities = registered(hass, entry)
 

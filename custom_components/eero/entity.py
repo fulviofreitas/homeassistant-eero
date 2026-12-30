@@ -21,6 +21,7 @@ from .api.eero import EeroDevice
 from .api.network import (
     EeroEntityResource,
     EeroGuestNetworkStateUnknownError,
+    EeroMloModeRefusedError,
     EeroNetwork,
 )
 from .api.profile import EeroProfile
@@ -46,7 +47,7 @@ from .const import (
     TIER_FAST,
 )
 from .coordinator import EeroConfigEntry, EeroRuntime, EeroTierCoordinator
-from .util import client_allowed, resource_supports
+from .util import client_allowed, is_untested_control, resource_supports
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -151,6 +152,8 @@ def build_entities[EntityT: "EeroEntity[Any]"](
         activity = runtime.activity.get(network.known_id, {})
         for kind, resource in iter_resources(runtime, network, kinds):
             for description in descriptions:
+                if is_untested_control(description.key):
+                    continue
                 if description.premium_type and not (
                     daily_read and network.premium_enabled
                 ):
@@ -532,6 +535,12 @@ async def async_call_mapped(
     except EeroGuestNetworkStateUnknownError as error:
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="guest_network_state_unknown"
+        ) from error
+    except EeroMloModeRefusedError as error:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="mlo_mode_refused",
+            translation_placeholders={"mode": error.mode},
         ) from error
     except (EeroException, TimeoutError) as error:
         raise HomeAssistantError(

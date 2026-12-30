@@ -255,3 +255,9 @@ def config_flow_sdk_factory(monkeypatch):
         return sdk
 
     return make
+
+
+@pytest.fixture
+def all_controls(monkeypatch):
+    """Create the held-back controls too, so their code stays tested."""
+    monkeypatch.setattr("custom_components.eero.util.UNTESTED_CONTROLS", frozenset())

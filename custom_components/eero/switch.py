@@ -156,10 +156,8 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
         key="fast_transition_enabled",
         translation_key="fast_transition_enabled",
         tier=TIER_DAILY,
-        # Unconfirmed write: may reboot every eero. Re-reading the daily
-        # tier afterwards is a GET, and without it the switch would show
-        # the old state for a day and read-compare-skip would compare
-        # against it.
+        # Without re-reading the daily tier the switch would show the old
+        # state for a day and read-compare-skip would compare against it.
         refresh_tiers=(TIER_DAILY,),
         requires_value=True,
     ),
@@ -190,8 +188,6 @@ SWITCH_DESCRIPTIONS: list[EeroSwitchEntityDescription] = [
     EeroSwitchEntityDescription(
         key="power_saving_enabled",
         translation_key="power_saving_enabled",
-        # Unconfirmed write: may reboot every eero. Re-read afterwards (a
-        # GET) so the state, and read-compare-skip, are not left stale.
         requires_value=True,
     ),
     EeroSwitchEntityDescription(

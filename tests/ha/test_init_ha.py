@@ -308,7 +308,9 @@ def eero_entry_data(**overrides) -> dict:
     return entry_data(**{CONF_RESOURCES: resources, **overrides})
 
 
-async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
+async def test_port_sensors_and_port_action_button(
+    hass, sdk_factory, all_controls
+) -> None:
     """Per-port sensors read eeros.get_connections; the button calls port_action."""
     eero = {"url": "/2.2/eeros/e1", "model": "eero 6"}
     # Synthetic fixture for the Eero type/metadata response shape.
@@ -377,6 +379,19 @@ async def test_port_sensors_and_port_action_button(hass, sdk_factory) -> None:
     assert summary["ports_with_negotiated_speed"] == 1
 
 
+def register_mlo_mode(hass, entry) -> None:
+    """Register the MLO mode select enabled, as an install before 3.0.0 has it."""
+    from homeassistant.helpers import entity_registry as er
+
+    er.async_get(hass).async_get_or_create(
+        "select",
+        DOMAIN,
+        f"{NETWORK_ID}-mlo_mode",
+        config_entry=entry,
+        suggested_object_id="testnetwork_mlo_mode",
+    )
+
+
 async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) -> None:
     """mlo_mode reads the network envelope and writes via security.set_mlo_mode."""
     sdk = sdk_factory(
@@ -394,6 +409,7 @@ async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) 
         }
     )
     entry = make_entry(hass)
+    register_mlo_mode(hass, entry)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
 
@@ -409,6 +425,69 @@ async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) 
         "select", "select_option", {"entity_id": entity_id, "option": "multi"}, blocking=True
     )
     assert any(d == "security" and m == "set_mlo_mode" for d, m, _a, _kw in sdk.calls)
+
+
+async def test_mlo_mode_is_disabled_by_default(hass, sdk_factory) -> None:
+    """Changing MLO mode restarts every eero, so the select starts disabled."""
+    from homeassistant.helpers import entity_registry as er
+
+    sdk_factory(
+        {
+            "networks.get_network": network_envelope(
+                mlo_mode="disabled",
+                capabilities={"mlo_mode": {"capable": True}},
+            ),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{NETWORK_ID}-mlo_mode")
+    assert entity_id is not None
+    assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+@pytest.mark.parametrize(
+    ("status", "translation_key"), [(400, "mlo_mode_refused"), (500, "api_error")]
+)
+async def test_a_refused_mlo_mode_says_so(
+    hass, sdk_factory, status, translation_key
+) -> None:
+    """A network that refuses a mode answers 400; other failures stay generic."""
+    from eero.exceptions import EeroAPIException
+    from homeassistant.exceptions import HomeAssistantError
+
+    sdk = sdk_factory(
+        {
+            "networks.get_network": network_envelope(
+                mlo_mode="disabled",
+                capabilities={"mlo_mode": {"capable": True}},
+            ),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    register_mlo_mode(hass, entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    sdk.set_route("security.set_mlo_mode", EeroAPIException(status, "refused"))
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.testnetwork_mlo_mode", "option": "single"},
+            blocking=True,
+        )
+    assert raised.value.translation_key == translation_key
+    assert hass.states.get("select.testnetwork_mlo_mode").state == "disabled"
 
 
 async def test_power_saving_and_fast_transition_switches(hass, sdk_factory) -> None:
@@ -1444,7 +1523,9 @@ async def test_light_status_light_reads_and_writes(hass, sdk_factory) -> None:
     assert any(d == "eeros" and m == "set_led" for d, m, _a, _kw in sdk.calls)
 
 
-async def test_number_nightlight_brightness_reads_and_writes(hass, sdk_factory) -> None:
+async def test_number_nightlight_brightness_reads_and_writes(
+    hass, sdk_factory, all_controls
+) -> None:
     """The nightlight brightness number reads/writes on an eero Beacon."""
     eero = {
         "url": "/2.2/eeros/e1",
@@ -1659,3 +1740,58 @@ async def test_a_flow_token_arriving_while_setup_finishes_still_reloads(
 
     hass.config_entries.async_reload.assert_awaited_once_with(entry.entry_id)
     entry.mock_state(hass, ConfigEntryState.LOADED)
+
+
+async def test_untested_controls_are_not_created_and_old_ones_are_removed(
+    hass, sdk_factory
+) -> None:
+    """Held-back controls get no entity, and an upgrade removes the old ones."""
+    from homeassistant.helpers import entity_registry as er
+
+    eero = {
+        "url": "/2.2/eeros/e1",
+        "model": "eero Beacon",
+        "nightlight": {
+            "enabled": True,
+            "brightness_percentage": 40,
+            "schedule": {"enabled": True, "on": "20:00", "off": "07:00"},
+        },
+    }
+    port = {
+        "interface_number": 1,
+        "connection_status": "CONNECTED",
+        "negotiated_speed": "P1000",
+        "actions": [{"position": 0, "type": "RESTART_POWER"}],
+    }
+    sdk_factory(
+        {
+            "networks.get_network": network_envelope(),
+            "eeros.get_eeros": [eero],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+            "eeros.get_connections": {"ports": {"interfaces": [port]}},
+        }
+    )
+    entry = make_entry(hass, **eero_entry_data())
+    registry = er.async_get(hass)
+    old = {
+        "number": "nightlight_brightness_percentage",
+        "select": "nightlight_mode",
+        "time": "nightlight_schedule_on",
+        "button": "port_1_action_restart_power",
+    }
+    for platform, key in old.items():
+        registry.async_get_or_create(
+            platform, DOMAIN, f"{NETWORK_ID}-e1-{key}", config_entry=entry
+        )
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    keys = {
+        entity.unique_id.rsplit("-", 1)[-1]
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id)
+    }
+    assert not {key for key in keys if "nightlight" in key or "_action_" in key}
+    # The port sensors and the eero's other controls are untouched.
+    assert {"port_1_connection_status", "port_1_negotiated_speed", "reboot"} <= keys

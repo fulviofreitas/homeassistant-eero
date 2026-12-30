@@ -42,7 +42,9 @@ target:
 
 ### Check the state after a change
 
-eero-api does not yet confirm that these writes take effect on a live network. eero can accept a change and not apply it, and eero-api logs a warning for each content filter write. The integration re-reads the state after each change. Check the switch after it updates, and confirm the filter's effect on a device, because the switch shows what eero reports.
+In a test on two eero Max 7 and two eero Pro 6 units with firmware v7.18.4-306, eero saved all ten filters and no eero restarted. The streaming filter also blocked YouTube and Netflix on a phone. Blocking was not checked for the other nine.
+
+eero can accept a change and not apply it. The integration re-reads the state after each change. Check the switch after it updates, and confirm the filter's effect on a device, because the switch shows what eero reports.
 
 ## Ad blocking
 

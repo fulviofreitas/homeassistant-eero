@@ -53,11 +53,10 @@ Rules:
    user before you add them to an automation.
    eero.delete_profile and the scheduled pause writes (eero.create_schedule, update_schedule,
    delete_schedule) change when devices lose internet access. Ask the user before you call them.
-5. Writes that might restart the mesh are Band Steering, UPnP, WPA3, IPv6 Enabled, Power
-   saving, 802.11r fast transition, and MLO mode. Ask the user before you automate them.
-6. The eero API can accept a content filter write without applying it, and eero-api logs a
-   warning for each content filter write. After you write a content filter change, check the switch's state
-   on a later poll.
+5. Changing MLO mode restarts every eero. Band Steering, UPnP, WPA3, and IPv6 Enabled might
+   restart them too. Ask the user before you automate any of these.
+6. The eero API can accept a content filter write without applying it. After you write a
+   content filter change, check the switch's state on a later poll.
 7. Use placeholders in examples: the network Home, the profile Kids, the IP addresses in
    192.0.2.x, the IPv6 addresses in 2001:db8::, the MAC address 00:00:5e:00:53:01, and the
    email address you@example.com.

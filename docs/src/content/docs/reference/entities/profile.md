@@ -77,7 +77,7 @@ The ten content filter switches are created on a network with eero Plus. They ar
 | YouTube Restricted Content Filter | `switch.home_kids_youtube_restricted_content_filter` | `youtube_restricted` |
 
 :::caution[Check the state after a change]
-The eero API can answer a content filter write successfully without applying it, and eero-api logs a warning for each content filter write. After you change a filter, check that the switch shows the new state after the re-read.
+The eero API can answer a content filter write successfully without applying it. After you change a filter, check that the switch shows the new state after the re-read. In a test on two eero Max 7 and two eero Pro 6 units with firmware v7.18.4-306, eero saved all ten filters and no eero restarted.
 :::
 
 ## Time

@@ -75,7 +75,7 @@ async def test_network_reboot_button_press_calls_the_sdk(hass, sdk_factory) -> N
 
 
 async def test_port_action_button_press_calls_port_action_and_refreshes(
-    hass, sdk_factory
+    hass, sdk_factory, all_controls
 ) -> None:
     eero = {"url": "/2.2/eeros/e1", "model": "eero 6"}
     connections = {

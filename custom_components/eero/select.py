@@ -47,8 +47,8 @@ SELECT_DESCRIPTIONS: list[EeroSelectEntityDescription] = [
         key="mlo_mode",
         translation_key="mlo_mode",
         options_attr="mlo_mode_options",
-        # Unconfirmed write: may reboot every eero, like the confirmed DNS
-        # write path.
+        # Changing it restarts every eero (confirmed on real hardware).
+        entity_registry_enabled_default=False,
         request_refresh=False,
     ),
     EeroSelectEntityDescription(

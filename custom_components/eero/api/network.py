@@ -10,7 +10,7 @@ from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any, cast
 
 from eero.api.security import MLO_MODE_DISABLED, MLO_MODE_MULTI, MLO_MODE_SINGLE
-from eero.exceptions import EeroException
+from eero.exceptions import EeroAPIException, EeroException
 
 from . import const as api_const
 from .backup_network import EeroBackupNetwork
@@ -69,6 +69,15 @@ def _ids_with_descriptions(block: Any) -> dict[str, str]:
 
 class EeroGuestNetworkStateUnknownError(EeroException):
     """eero does not report whether the guest network is on, so nothing was sent."""
+
+
+class EeroMloModeRefusedError(EeroException):
+    """eero does not accept this MLO mode on this network; nothing changed."""
+
+    def __init__(self, mode: str) -> None:
+        """Keep the refused mode for the error message."""
+        super().__init__(f"MLO mode {mode} refused")
+        self.mode = mode
 
 
 class EntryNotFound(EeroException):
@@ -847,7 +856,11 @@ class EeroNetwork(EeroResource):
         return self.data.get("fast_transition_enabled")
 
     async def async_set_fast_transition_enabled(self, value: bool) -> None:
-        """Set 802.11r fast transition. Unconfirmed write: may reboot every eero."""
+        """Set 802.11r fast transition.
+
+        Confirmed on real hardware 2026-12-30 (eero Max 7 and Pro 6, firmware
+        v7.18.4-306): the value was stored and no eero restarted.
+        """
         await self.api.call(
             self.api.sdk.security.set_fast_transition(self.known_id, value, parent=self.data),
             name=f"{self.url}/fast_transition",
@@ -999,8 +1012,8 @@ class EeroNetwork(EeroResource):
         Confirmed present on the network envelope by the eero app's own
         observed API schema (``Network.mlo_mode``, typed there as an
         opaque object; eero-api's set_mlo_mode writes/reads it as a plain
-        string) -- not live-verified by eero-api itself, so this parses
-        defensively: a string in the three known values, or a dict
+        string, which is what a real network reported on 2026-12-30). Other
+        firmware might differ, so this parses defensively: a string in the three known values, or a dict
         carrying one of them under "mode"/"value". Raises AttributeError
         (so the select entity is never created) when the network reports
         itself incapable, or the value does not parse: never a blind
@@ -1024,11 +1037,24 @@ class EeroNetwork(EeroResource):
         return [MLO_MODE_DISABLED, MLO_MODE_SINGLE, MLO_MODE_MULTI]
 
     async def async_set_mlo_mode(self, value: str) -> None:
-        """Set the network's MLO mode. Unconfirmed write: may reboot every eero."""
-        await self.api.call(
-            self.api.sdk.security.set_mlo_mode(self.known_id, value, parent=self.data),
-            name=f"{self.url}/mlo_mode",
-        )
+        """Set the network's MLO mode. Restarts every eero.
+
+        Confirmed on real hardware 2026-12-30 (eero Max 7 and Pro 6, firmware
+        v7.18.4-306): changing between "disabled" and "multi" restarted every
+        eero, about a minute offline. "single" was refused with a 400 and
+        changed nothing; other networks might accept it.
+        """
+        try:
+            await self.api.call(
+                self.api.sdk.security.set_mlo_mode(
+                    self.known_id, value, parent=self.data
+                ),
+                name=f"{self.url}/mlo_mode",
+            )
+        except EeroAPIException as error:
+            if error.status_code != 400:
+                raise
+            raise EeroMloModeRefusedError(value) from error
 
     @property
     def manifest_resource(self) -> str | None:
@@ -1108,7 +1134,11 @@ class EeroNetwork(EeroResource):
         return self.data.get("power_saving")
 
     async def async_set_power_saving_enabled(self, value: bool) -> None:
-        """Turn network-wide power saving on or off. Unconfirmed write."""
+        """Turn network-wide power saving on or off.
+
+        Confirmed on real hardware 2026-12-30 (eero Max 7 and Pro 6, firmware
+        v7.18.4-306): the value was stored and no eero restarted.
+        """
         await self.api.call(
             self.api.sdk.power_saving.set_power_saving(
                 self.known_id, enable=value, parent=self.data
