@@ -379,9 +379,20 @@ async def test_port_sensors_and_port_action_button(
     assert summary["ports_with_negotiated_speed"] == 1
 
 
-async def test_mlo_mode_select_reads_and_writes_when_capable(
-    hass, sdk_factory, entity_registry_enabled_by_default
-) -> None:
+def register_mlo_mode(hass, entry) -> None:
+    """Register the MLO mode select enabled, as an install before 3.0.0 has it."""
+    from homeassistant.helpers import entity_registry as er
+
+    er.async_get(hass).async_get_or_create(
+        "select",
+        DOMAIN,
+        f"{NETWORK_ID}-mlo_mode",
+        config_entry=entry,
+        suggested_object_id="testnetwork_mlo_mode",
+    )
+
+
+async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) -> None:
     """mlo_mode reads the network envelope and writes via security.set_mlo_mode."""
     sdk = sdk_factory(
         {
@@ -398,6 +409,7 @@ async def test_mlo_mode_select_reads_and_writes_when_capable(
         }
     )
     entry = make_entry(hass)
+    register_mlo_mode(hass, entry)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
 
@@ -444,7 +456,7 @@ async def test_mlo_mode_is_disabled_by_default(hass, sdk_factory) -> None:
     ("status", "translation_key"), [(400, "mlo_mode_refused"), (500, "api_error")]
 )
 async def test_a_refused_mlo_mode_says_so(
-    hass, sdk_factory, entity_registry_enabled_by_default, status, translation_key
+    hass, sdk_factory, status, translation_key
 ) -> None:
     """A network that refuses a mode answers 400; other failures stay generic."""
     from eero.exceptions import EeroAPIException
@@ -462,6 +474,7 @@ async def test_a_refused_mlo_mode_says_so(
         }
     )
     entry = make_entry(hass)
+    register_mlo_mode(hass, entry)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
 
