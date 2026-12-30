@@ -21,6 +21,7 @@ from .api.eero import EeroDevice
 from .api.network import (
     EeroEntityResource,
     EeroGuestNetworkStateUnknownError,
+    EeroMloModeRefusedError,
     EeroNetwork,
 )
 from .api.profile import EeroProfile
@@ -534,6 +535,12 @@ async def async_call_mapped(
     except EeroGuestNetworkStateUnknownError as error:
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="guest_network_state_unknown"
+        ) from error
+    except EeroMloModeRefusedError as error:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="mlo_mode_refused",
+            translation_placeholders={"mode": error.mode},
         ) from error
     except (EeroException, TimeoutError) as error:
         raise HomeAssistantError(

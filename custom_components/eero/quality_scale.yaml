@@ -218,7 +218,8 @@ rules:
     comment: >-
       The WAN download and WAN upload sensors set
       entity_registry_enabled_default to False (two extra requests per minute
-      per network while enabled). So do the port action buttons
+      per network while enabled), and so does the MLO mode select (changing
+      it restarts every eero). So do the port action buttons
       (EeroPortButtonEntity in button.py), which are not created at all until
       someone confirms them on real hardware (UNTESTED_CONTROLS in util.py).
   entity-translations:

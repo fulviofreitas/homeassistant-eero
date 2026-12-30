@@ -14,13 +14,14 @@ These limits come from the eero cloud API, the eero-api package, or the design o
 ## Events and data
 
 - **App events arrive up to an hour late.** The hourly tier fetches them. Events that happened before Home Assistant started, or while it was stopped, aren't replayed. See [Events](/reference/events/).
-- **Some API formats aren't verified against a real network.** The MLO mode, port, power saving, unprofiled data usage, eeros data usage summary, client data usage, and app event entities read API fields whose shape hasn't been confirmed on live hardware. They might show unknown values or be missing on some networks. See [Network entities](/reference/entities/network/), [eero entities](/reference/entities/eero/) and [Client device entities](/reference/entities/client/).
+- **Some API formats aren't verified against a real network.** The port, unprofiled data usage, eeros data usage summary, client data usage, and app event entities read API fields whose shape hasn't been confirmed on live hardware. They might show unknown values or be missing on some networks. See [Network entities](/reference/entities/network/), [eero entities](/reference/entities/eero/) and [Client device entities](/reference/entities/client/).
 - **Live WAN throughput is a sum of per-device usage.** The WAN download and WAN upload sensors add up the live usage that the eero cloud reports for each connected device after a usage burst. The API has no network-level figure. See [Network entities](/reference/entities/network/).
 
 ## Writes
 
 - **Nightlight and port controls aren't available.** The integration leaves out the eero Beacon nightlight controls and the port action buttons until someone confirms them on real hardware. [Issue #97](https://github.com/fulviofreitas/homeassistant-eero/issues/97) explains how to help.
 - **DNS changes restart the mesh.** The **Local DNS Caching** switch and the `eero.set_custom_dns` action cause every eero to reboot a few minutes later. See [Set custom DNS](/guides/custom-dns/).
+- **MLO mode changes restart the mesh.** Every eero restarts, and the network is offline for about a minute. Some networks refuse the `single` mode. See [Network entities](/reference/entities/network/#selects).
 - **Firmware updates are network-wide.** Installing from any eero's update entity updates every eero on the network. You can't choose a specific version. See [eero entities](/reference/entities/eero/).
 - **The guest password is write-only.** The integration never shows or logs it, but Home Assistant records the data of the `text.set_value` call that sets it, for example in automation traces. See [Control guest Wi-Fi](/guides/guest-wifi/).
 - **A device can't be taken out of every profile.** eero refuses rewriting a profile's device list without the device (`error.form.errors`), and a device-level `{"profile": null}` write had no effect. The **Profile** select therefore only moves a device between profiles. See [Client entities](/reference/entities/client/).

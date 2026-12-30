@@ -97,7 +97,7 @@ No. The firmware update entity installs the network's target firmware, and it up
 
 ### Which other changes can restart the mesh?
 
-The reboot button for the whole network restarts every eero, and firmware installs do too. Several network switches and the MLO mode select might restart the mesh as well, which the integration does not confirm. The [Network entities](/reference/entities/network/) page marks each one with a caution.
+The reboot button for the whole network restarts every eero, and firmware installs and MLO mode changes do too. The Band Steering, UPnP, WPA3, and IPv6 Enabled switches might restart the mesh as well, which nobody has confirmed. The [Network entities](/reference/entities/network/) page marks each one with a caution.
 
 ## Actions
 

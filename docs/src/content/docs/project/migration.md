@@ -29,6 +29,7 @@ The integration upgrades each config entry when it sets up. An entry from data v
 
 - **Removed:** the eero Beacon nightlight controls (mode, brightness, and on and off times) and the port action buttons. Nobody has confirmed on real hardware that they work as intended. Their entities are deleted when you upgrade, so update any automation or dashboard that uses them. The port sensors stay.
 - **You can help:** if you have a Beacon or an eero with PoE ports, [issue #97](https://github.com/fulviofreitas/homeassistant-eero/issues/97) has a short test. A confirmed control comes back in a later release.
+- **MLO mode:** the select is created disabled on new installations, because changing it restarts every eero. An existing one keeps its current setting. If eero refuses a mode, Home Assistant now shows an error that says so.
 
 ### 2.4.0 (2026-12-04)
 

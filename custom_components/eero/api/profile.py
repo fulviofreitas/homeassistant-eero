@@ -297,10 +297,12 @@ class EeroProfile(EeroResource):
         """Set one content-category flag through eero-api's setter.
 
         set_profile_content_filters (eero-api 8.5.0) validates the flag
-        against PROFILE_CONTENT_FILTER_FLAGS and POSTs only that flag. It is
-        an uncharacterised write: the SDK logs a warning for it, a 200 does
-        not prove it applied (the entity re-reads the daily tier afterwards),
-        and it only applies while premium_dns.dns_policies_enabled is on.
+        against PROFILE_CONTENT_FILTER_FLAGS and POSTs only that flag.
+        Confirmed on real hardware 2026-12-30 (eero Max 7 and Pro 6, firmware
+        v7.18.4-306): all ten flags were stored one by one and no eero
+        restarted; the streaming filter was also seen to block. It only
+        applies while premium_dns.dns_policies_enabled is on, and a 200 does
+        not prove it did, so the entity re-reads the daily tier afterwards.
         """
         await self.api.call(
             self.api.sdk.dns_policies.set_profile_content_filters(

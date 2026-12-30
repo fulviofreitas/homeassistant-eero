@@ -379,7 +379,9 @@ async def test_port_sensors_and_port_action_button(
     assert summary["ports_with_negotiated_speed"] == 1
 
 
-async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) -> None:
+async def test_mlo_mode_select_reads_and_writes_when_capable(
+    hass, sdk_factory, entity_registry_enabled_by_default
+) -> None:
     """mlo_mode reads the network envelope and writes via security.set_mlo_mode."""
     sdk = sdk_factory(
         {
@@ -411,6 +413,68 @@ async def test_mlo_mode_select_reads_and_writes_when_capable(hass, sdk_factory) 
         "select", "select_option", {"entity_id": entity_id, "option": "multi"}, blocking=True
     )
     assert any(d == "security" and m == "set_mlo_mode" for d, m, _a, _kw in sdk.calls)
+
+
+async def test_mlo_mode_is_disabled_by_default(hass, sdk_factory) -> None:
+    """Changing MLO mode restarts every eero, so the select starts disabled."""
+    from homeassistant.helpers import entity_registry as er
+
+    sdk_factory(
+        {
+            "networks.get_network": network_envelope(
+                mlo_mode="disabled",
+                capabilities={"mlo_mode": {"capable": True}},
+            ),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{NETWORK_ID}-mlo_mode")
+    assert entity_id is not None
+    assert registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+@pytest.mark.parametrize(
+    ("status", "translation_key"), [(400, "mlo_mode_refused"), (500, "api_error")]
+)
+async def test_a_refused_mlo_mode_says_so(
+    hass, sdk_factory, entity_registry_enabled_by_default, status, translation_key
+) -> None:
+    """A network that refuses a mode answers 400; other failures stay generic."""
+    from eero.exceptions import EeroAPIException
+    from homeassistant.exceptions import HomeAssistantError
+
+    sdk = sdk_factory(
+        {
+            "networks.get_network": network_envelope(
+                mlo_mode="disabled",
+                capabilities={"mlo_mode": {"capable": True}},
+            ),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    sdk.set_route("security.set_mlo_mode", EeroAPIException(status, "refused"))
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.testnetwork_mlo_mode", "option": "single"},
+            blocking=True,
+        )
+    assert raised.value.translation_key == translation_key
+    assert hass.states.get("select.testnetwork_mlo_mode").state == "disabled"
 
 
 async def test_power_saving_and_fast_transition_switches(hass, sdk_factory) -> None:

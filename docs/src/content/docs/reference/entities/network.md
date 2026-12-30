@@ -41,11 +41,11 @@ Pressing **Reboot** reboots every eero on the network by design. Devices lose th
 
 | Entity | Entity ID | Attributes | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
-| MLO mode | `select.home_mlo_mode` | none | fast | <span class="api-tag api-tag--write">write</span> | Options `disabled`, `single`, and `multi`. Created only when the network reports MLO mode capability and a valid mode. The write does not refresh the tier. |
+| MLO mode | `select.home_mlo_mode` | none | fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--reboot">restarts mesh</span> <span class="api-tag api-tag--disabled">disabled by default</span> | Options `disabled`, `single`, and `multi`. Created only when the network reports MLO mode capability and a valid mode. A network can refuse a mode, and the change then fails with an error. The write does not refresh the tier. |
 | Preferred Update Time | `select.home_preferred_update_time` | none | fast | <span class="api-tag api-tag--write">write</span> | The hour in which eero installs firmware updates. Options are 24 one-hour windows, listed below. Writes `updates.set_preferred_update_hour` and refreshes the fast tier. |
 
-:::caution[Might restart the mesh]
-The MLO mode write might restart every eero. The code comment says it is unconfirmed and that it may reboot every eero, as the DNS write does. The MLO response format also hasn't been verified on live hardware. Change it only when a restart is acceptable.
+:::caution[Restarts the mesh]
+Changing **MLO mode** restarts every eero. In a test on two eero Max 7 and two eero Pro 6 units with firmware v7.18.4-306, each change between `disabled` and `multi` took the network offline for about a minute. That network refused `single`, and nothing changed. Other networks might accept it.
 :::
 
 <details>
@@ -140,8 +140,8 @@ All activity sensors are diagnostic. The unprofiled data usage and eeros data us
 | IPv6 Enabled | `switch.home_ipv6_enabled` | none | fast / none | <span class="api-tag api-tag--write">write</span> | Sets the IPv6 upstream setting only, not the downstream. The integration does not refresh after a write, so the state updates on the next fast poll. Uses the network settings write. |
 | Local DNS Caching | `switch.home_local_dns_caching` | none | fast / none | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--reboot">restarts mesh</span> | A DNS write. Every eero reboots a few minutes after the change. The integration does not refresh after a write. See the caution below the table. |
 | 5 GHz Band Paused | `switch.home_5_ghz_band_paused` | `expiration` (while on) | fast / fast | <span class="api-tag api-tag--write">write</span> | Pauses the 5 GHz band. |
-| Power saving | `switch.home_power_saving` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Created only when the network reports the `power_saving` value. The code comment calls the write unconfirmed and says it might reboot every eero. |
-| 802.11r fast transition | `switch.home_802_11r_fast_transition` | none | daily / daily | <span class="api-tag api-tag--write">write</span> | Created only when the daily read returns a value. The code comment calls the write unconfirmed and says it might reboot every eero. |
+| Power saving | `switch.home_power_saving` | none | fast / fast | <span class="api-tag api-tag--write">write</span> | Created only when the network reports the `power_saving` value. No restart was seen in a test on two eero Max 7 and two eero Pro 6 units with firmware v7.18.4-306. |
+| 802.11r fast transition | `switch.home_802_11r_fast_transition` | none | daily / daily | <span class="api-tag api-tag--write">write</span> | Created only when the daily read returns a value. No restart was seen in a test on two eero Max 7 and two eero Pro 6 units with firmware v7.18.4-306. |
 | Thread Enabled | `switch.home_thread_enabled` | `thread_network_name`, `channel`, `pan_id`, `extended_pan_id` (while on) | daily / daily | <span class="api-tag api-tag--write">write</span> | Enables or disables the Thread network. The integration never exposes Thread keys or credentials. Its state is `unknown` when the network has no Thread data. This is inferred from the code and not confirmed on a live network. |
 | Ad Blocking | `switch.home_ad_blocking` | none | fast / fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--plus">eero Plus</span> | Network-wide ad blocking. |
 | Advanced Security | `switch.home_advanced_security` | none | fast / fast | <span class="api-tag api-tag--write">write</span> <span class="api-tag api-tag--plus">eero Plus</span> | Blocks malware. |
@@ -153,7 +153,7 @@ Local DNS Caching is a DNS write. Every eero on the network reboots a few minute
 :::
 
 :::caution[Might restart the mesh]
-Band Steering, UPnP, WPA3, IPv6 Enabled, Power saving, and 802.11r fast transition use write paths that might restart every eero. The eero API's network settings guide confirms a restart for DHCP settings writes, but not for these switches. Change them only when a restart is acceptable.
+Band Steering, UPnP, WPA3, and IPv6 Enabled use write paths that might restart every eero. The eero API's network settings guide confirms a restart for DHCP settings writes, but not for these switches. Change them only when a restart is acceptable.
 :::
 
 ## Text
