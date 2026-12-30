@@ -160,7 +160,7 @@ Band Steering, UPnP, WPA3, IPv6 Enabled, Power saving, and 802.11r fast transiti
 
 | Entity | Entity ID | Attributes | Tier | Tags and gates | Details |
 | --- | --- | --- | --- | --- | --- |
-| Guest network name | `text.home_guest_network_name` | none | fast | <span class="api-tag api-tag--write">write</span> | Text mode with no limits set in the integration. The write sends the current on or off state with the new name, so renaming the guest network does not turn it on or off. |
+| Guest network name | `text.home_guest_network_name` | none | fast | <span class="api-tag api-tag--write">write</span> | Text mode with no limits set in the integration. The write sends the current on or off state with the new name, so renaming the guest network does not turn it on or off. If eero does not report that state, the rename fails with an error and nothing is sent. |
 | Guest network password | `text.home_guest_network_password` | none | fast | <span class="api-tag api-tag--write">write</span> | Password mode, minimum length 8, no maximum set. Write-only: the state is always `unknown`. The password is never shown or logged. The integration skips the write when the value matches the password the API reports. |
 
 :::caution[Disconnects guest clients]

@@ -1369,6 +1369,9 @@
         "resource_unavailable": {
             "message": "This eero resource is no longer reported by the API."
         },
+        "guest_network_state_unknown": {
+            "message": "eero does not report whether the guest network is on, so renaming it could turn it on or off. Nothing was sent. Try again after the next update."
+        },
         "rate_limited": {
             "message": "Rate limited by the eero API; the next poll is in {seconds} seconds."
         },

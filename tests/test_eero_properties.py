@@ -131,14 +131,15 @@ def test_nightlight_brightness_percentage_and_enabled() -> None:
 
 
 async def test_async_set_nightlight_brightness_percentage_rounds_to_int() -> None:
-    sdk = FakeSDK({"eeros.set_nightlight": {}})
+    sdk = FakeSDK({"eeros.set_nightlight_brightness": {}})
     hub = build_hub(sdk=sdk)
     beacon = make_beacon(hub, nightlight={"schedule": {"on": "20:00", "off": "07:00"}})
 
     await beacon.async_set_nightlight_brightness_percentage(42.9)
 
-    calls = [kw for _d, m, _a, kw in sdk.calls if m == "set_nightlight"]
-    assert calls[0]["brightness_percentage"] == 42
+    calls = [a for _d, m, a, _kw in sdk.calls if m == "set_nightlight_brightness"]
+    assert calls[0][2] == 42
+    assert not any(m == "set_nightlight" for _d, m, _a, _kw in sdk.calls)
 
 
 def test_nightlight_mode_options() -> None:

@@ -5,6 +5,7 @@ requests-based client (b989da7, the commit immediately before this SDK port).
 
 from __future__ import annotations
 
+from datetime import UTC
 from datetime import time as _time
 import json
 from pathlib import Path
@@ -61,8 +62,8 @@ async def test_activity_uses_query_params_never_json_body() -> None:
 
     for activity in ("data_usage_week", "inspected_week"):
         for resource in ("network", "devices", "eeros"):
-            await hub.update_activity(activity, NETWORK_ID, resource, "UTC")
-        await hub.update_activity(activity, NETWORK_ID, "profiles", "UTC", profile_id="p1")
+            await hub.update_activity(activity, NETWORK_ID, resource, "UTC", UTC)
+        await hub.update_activity(activity, NETWORK_ID, "profiles", "UTC", UTC, profile_id="p1")
 
     assert sdk.calls, "no requests were recorded"
     for domain, method, _args, kwargs in sdk.calls:
@@ -95,10 +96,10 @@ async def test_unprofiled_and_eeros_summary_route_to_their_sdk_methods() -> None
     hub = build_hub(sdk=sdk)
 
     unprofiled = await hub.update_activity(
-        "unprofiled_data_usage_day", NETWORK_ID, "network", "UTC"
+        "unprofiled_data_usage_day", NETWORK_ID, "network", "UTC", UTC
     )
     eeros_summary = await hub.update_activity(
-        "eeros_data_usage_summary_day", NETWORK_ID, "network", "UTC"
+        "eeros_data_usage_summary_day", NETWORK_ID, "network", "UTC", UTC
     )
 
     assert unprofiled == [{"type": "download", "sum": 10}, {"type": "upload", "sum": 2}]
@@ -124,9 +125,9 @@ async def test_app_events_and_has_unread_route_to_their_sdk_methods_and_shapes()
     )
     hub = build_hub(sdk=sdk)
 
-    events = await hub.update_activity("app_events", NETWORK_ID, "network", "UTC")
+    events = await hub.update_activity("app_events", NETWORK_ID, "network", "UTC", UTC)
     unread = await hub.update_activity(
-        "notifications_has_unread", NETWORK_ID, "network", "UTC"
+        "notifications_has_unread", NETWORK_ID, "network", "UTC", UTC
     )
 
     assert events == [{"id": "1", "message": "device connected"}]

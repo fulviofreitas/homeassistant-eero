@@ -1369,6 +1369,9 @@
         "resource_unavailable": {
             "message": "Este recurso do eero não é mais informado pela API."
         },
+        "guest_network_state_unknown": {
+            "message": "O eero não informa se a rede de convidados está ligada, então renomeá-la poderia ligá-la ou desligá-la. Nada foi enviado. Tente novamente após a próxima atualização."
+        },
         "rate_limited": {
             "message": "Limite de requisições da API do eero atingido; a próxima consulta será em {seconds} segundos."
         },

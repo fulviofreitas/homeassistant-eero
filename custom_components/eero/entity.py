@@ -18,7 +18,11 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.eero import EeroDevice
-from .api.network import EeroEntityResource, EeroNetwork
+from .api.network import (
+    EeroEntityResource,
+    EeroGuestNetworkStateUnknownError,
+    EeroNetwork,
+)
 from .api.profile import EeroProfile
 from .api.resource import EeroResource
 from .const import (
@@ -524,6 +528,10 @@ async def async_call_mapped(
         runtime.entry.async_start_reauth(hass)
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="auth_failed"
+        ) from error
+    except EeroGuestNetworkStateUnknownError as error:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="guest_network_state_unknown"
         ) from error
     except (EeroException, TimeoutError) as error:
         raise HomeAssistantError(

@@ -25,7 +25,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
 from eero.exceptions import (
@@ -408,6 +408,7 @@ class EeroRuntime:
         tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None] | None
     ) = None
     _issues: dict[str, set[str]] = field(default_factory=dict)
+    _time_zones: dict[str, tzinfo] = field(default_factory=dict)
 
     @property
     def network_slots(self) -> dict[str, int]:
@@ -420,14 +421,18 @@ class EeroRuntime:
         hub = self.hub
 
         async def fast(network_id: str, config: EeroUpdateConfig) -> dict[str, Any]:
-            return await hub.fetch_fast(network_id, config)
+            payload = await hub.fetch_fast(network_id, config)
+            await self._async_resolve_time_zone(network_id, payload.get("network") or {})
+            return payload
 
         async def hourly(network_id: str, config: EeroUpdateConfig) -> dict[str, Any]:
             if not config.activity:
                 return {}
             if not (network := self.network_payload(network_id)):
                 return self.previous(TIER_HOURLY, network_id)
-            return await hub.fetch_hourly(network_id, network, config)
+            return await hub.fetch_hourly(
+                network_id, network, config, self.time_zone(network_id)
+            )
 
         async def daily(network_id: str, config: EeroUpdateConfig) -> dict[str, Any]:
             if not (network := self.network_payload(network_id)):
@@ -502,6 +507,28 @@ class EeroRuntime:
         """Return the latest raw network envelope from the fast tier."""
         data = self.coordinators[TIER_FAST].data or {}
         return (data.get(network_id) or {}).get("network") or {}
+
+    async def _async_resolve_time_zone(
+        self, network_id: str, network: dict[str, Any]
+    ) -> None:
+        """Load the network's time zone, off the event loop.
+
+        The first use of a zone reads it from disk. Every reader takes the
+        loaded zone from time_zone() instead of building its own.
+        """
+        zone: tzinfo | None = None
+        if name := (network.get("timezone") or {}).get("value"):
+            try:
+                zone = await dt_util.async_get_time_zone(name)
+            except (TypeError, ValueError):
+                zone = None
+            if zone is None:
+                _LOGGER.debug("Unknown time zone reported by eero; using UTC")
+        self._time_zones[network_id] = zone or UTC
+
+    def time_zone(self, network_id: str) -> tzinfo:
+        """Return a network's time zone, or UTC when eero reports none."""
+        return self._time_zones.get(network_id, UTC)
 
     @property
     def account(self) -> EeroAccount:

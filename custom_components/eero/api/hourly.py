@@ -13,7 +13,6 @@ from __future__ import annotations
 import datetime
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any, cast
-from zoneinfo import ZoneInfo
 
 from .const import (
     ACTIVITY_APP_EVENTS,
@@ -35,9 +34,17 @@ if TYPE_CHECKING:
 
 
 async def fetch_hourly(
-    hub: EeroHub, network_id: str, network: dict[str, Any], config: EeroUpdateConfig
+    hub: EeroHub,
+    network_id: str,
+    network: dict[str, Any],
+    config: EeroUpdateConfig,
+    tz: datetime.tzinfo,
 ) -> dict[str, Any]:
-    """Insights and data usage series for the configured activity metrics."""
+    """Insights and data usage series for the configured activity metrics.
+
+    tz is the network's time zone, already loaded: building it here from the
+    name would read the zone file from disk on the event loop.
+    """
     timezone = (network.get("timezone") or {}).get("value") or "UTC"
     activity_data: dict[str, Any] = {}
     # Where each answer goes, and the read for it: all run together, under
@@ -54,12 +61,14 @@ async def fetch_hourly(
                     targets.append((activity_data[resource][activity], profile_id))
                     reads.append(
                         hub.update_activity(
-                            activity, network_id, resource, timezone, profile_id
+                            activity, network_id, resource, timezone, tz, profile_id
                         )
                     )
             else:
                 targets.append((activity_data[resource], activity))
-                reads.append(hub.update_activity(activity, network_id, resource, timezone))
+                reads.append(
+                    hub.update_activity(activity, network_id, resource, timezone, tz)
+                )
     for (target, key), result in zip(targets, await gather_in_order(*reads), strict=True):
         target[key] = result
     return activity_data
@@ -71,11 +80,12 @@ async def update_activity(
     network_id: str,
     resource: str,
     timezone: str,
+    tz: datetime.tzinfo,
     profile_id: str | None = None,
 ) -> Any:
     """Fetch one activity series."""
     request, name = await _activity_request(
-        hub, activity, network_id, resource, timezone, profile_id
+        hub, activity, network_id, resource, timezone, tz, profile_id
     )
     data = await hub.call_optional(request, name, network_id, activity)
     return _activity_series(activity, {} if data is None else data)
@@ -87,6 +97,7 @@ async def _activity_request(
     network_id: str,
     resource: str,
     timezone: str,
+    tz: datetime.tzinfo,
     profile_id: str | None,
 ) -> tuple[Awaitable[dict[str, Any]], str]:
     """Return the SDK request for one activity series and the name it is saved under."""
@@ -94,7 +105,7 @@ async def _activity_request(
     family: str = str(ACTIVITY_MAP[activity][0]).rsplit("/", 1)[-1]
     insight_type = cast("str", ACTIVITY_MAP[activity][1])
     period = cast("str", ACTIVITY_MAP[activity][2])
-    start, end, cadence = hub.define_period(period=period, timezone=timezone)
+    start, end, cadence = hub.define_period(period=period, tz=tz)
     window: dict[str, Any] = {"start": start, "end": end, "cadence": cadence}
     if (
         special := _special_activity_request(hub, activity, network_id, timezone, window)
@@ -227,14 +238,14 @@ def _activity_series(activity: str, data: Any) -> Any:
 
 
 def define_period(
-    period: str, timezone: str
+    period: str, tz: datetime.tzinfo
 ) -> tuple[str | None, str | None, str | None]:
     """Return the (start, end, cadence) of the day, week or month so far.
 
     Weeks start on Sunday, as the eero app's do. Standard library only:
     python-dateutil is not a Home Assistant dependency.
     """
-    now = datetime.datetime.now(tz=ZoneInfo(timezone))
+    now = datetime.datetime.now(tz=tz)
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     if period == PERIOD_DAY:
         start, cadence = today, CADENCE_HOURLY

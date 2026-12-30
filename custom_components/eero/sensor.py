@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from operator import attrgetter
 from typing import Any, cast
-from zoneinfo import ZoneInfo
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -627,8 +626,7 @@ class EeroSensorEntity(EeroEntity[EeroSensorEntityDescription], SensorEntity):
         """
         if not self.entity_description.last_reset_period or self.resource is None:
             return None
-        timezone = (self.resource.data.get("timezone") or {}).get("value") or "UTC"
-        now = datetime.now(tz=ZoneInfo(timezone))
+        now = datetime.now(tz=self.runtime.time_zone(self.network_id))
         return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     @property
