@@ -67,6 +67,10 @@ def _ids_with_descriptions(block: Any) -> dict[str, str]:
     return labels
 
 
+class EeroGuestNetworkStateUnknownError(EeroException):
+    """eero does not report whether the guest network is on, so nothing was sent."""
+
+
 class EntryNotFound(EeroException):
     """The network has no DHCP reservation or port forward with that ID."""
 
@@ -896,10 +900,16 @@ class EeroNetwork(EeroResource):
         return cast("str | None", self.data.get("guest_network", {}).get("name"))
 
     async def async_set_guest_network_name(self, value: str) -> None:
-        """Rename the guest network, without changing whether it is enabled."""
+        """Rename the guest network, without changing whether it is enabled.
+
+        The request has to state whether the network is on, so an unknown
+        state is an error: any default could turn it on or off.
+        """
+        if not isinstance(enabled := self.guest_network_enabled, bool):
+            raise EeroGuestNetworkStateUnknownError
         await self.api.call(
             self.api.sdk.networks.set_guest_network(
-                self.known_id, enabled=bool(self.guest_network_enabled), name=value
+                self.known_id, enabled=enabled, name=value
             ),
             name=f"{self.url}/guestnetwork",
         )

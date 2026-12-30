@@ -9,6 +9,7 @@ import pytest
 
 from eero.exceptions import EeroAuthenticationException, EeroException, EeroRateLimitException
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
 from harness import MockConfigEntry, async_fire_time_changed
 
 from custom_components.eero.const import (
@@ -1217,6 +1218,65 @@ async def test_sensor_unprofiled_data_usage_has_a_tz_aware_last_reset(
     assert entity.last_reset.minute == 0
 
 
+@pytest.mark.parametrize(
+    ("timezone", "expected"),
+    [
+        ({"value": "America/Los_Angeles"}, "America/Los_Angeles"),
+        ({"value": "Not/AZone"}, "UTC"),
+        ({"value": "../etc/passwd"}, "UTC"),
+        (None, "UTC"),
+    ],
+)
+async def test_network_time_zone_is_loaded_once_through_home_assistant(
+    hass, sdk_factory, timezone, expected
+) -> None:
+    """The fast poll loads the zone; an unusable one falls back to UTC."""
+    sdk_factory(
+        {
+            "networks.get_network": network_envelope(timezone=timezone),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert str(entry.runtime_data.time_zone(NETWORK_ID)) == expected
+
+
+@pytest.mark.parametrize("guest_network", [{"name": "MyGuest"}, {"enabled": None, "name": "MyGuest"}])
+async def test_guest_network_rename_is_refused_while_its_state_is_unknown(
+    hass, sdk_factory, guest_network
+) -> None:
+    """The rename has to send on or off, so an unknown state sends nothing."""
+    sdk = sdk_factory(
+        {
+            "networks.get_network": network_envelope(guest_network=guest_network),
+            "eeros.get_eeros": [],
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+        }
+    )
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    sdk.calls.clear()
+    sdk.set_route("networks.set_guest_network", {})
+
+    with pytest.raises(HomeAssistantError) as error:
+        await hass.services.async_call(
+            "text",
+            "set_value",
+            {"entity_id": "text.testnetwork_guest_network_name", "value": "NewGuest"},
+            blocking=True,
+        )
+
+    assert error.value.translation_key == "guest_network_state_unknown"
+    assert not any(m == "set_guest_network" for _d, m, _a, _kw in sdk.calls)
+
+
 async def test_text_guest_network_name_and_write_only_password(hass, sdk_factory) -> None:
     """The guest SSID text reads/writes; the password text is write-only (always unknown)."""
     sdk = sdk_factory(
@@ -1414,14 +1474,14 @@ async def test_number_nightlight_brightness_reads_and_writes(hass, sdk_factory) 
     assert hass.states.get(entity_id).state == "40"
 
     sdk.calls.clear()
-    sdk.set_route("eeros.set_nightlight", {})
+    sdk.set_route("eeros.set_nightlight_brightness", {})
     await hass.services.async_call(
         "number",
         "set_value",
         {"entity_id": entity_id, "value": 60},
         blocking=True,
     )
-    assert any(d == "eeros" and m == "set_nightlight" for d, m, _a, _kw in sdk.calls)
+    assert any(d == "eeros" and m == "set_nightlight_brightness" for d, m, _a, _kw in sdk.calls)
 
 
 async def test_update_firmware_reports_installed_version(hass, sdk_factory) -> None:

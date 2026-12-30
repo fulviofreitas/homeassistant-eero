@@ -13,9 +13,7 @@ The Beacon has 12 entities in the base set: 8 from the eero set, plus 4 nightlig
 | --- | --- | --- | --- | --- | --- |
 | Nightlight Brightness | `number.home_living_room_nightlight_brightness` | none | fast | <span class="api-tag api-tag--write">write</span> | Unit `%`, percentage. The integration does not set a minimum, maximum, or step, so the Home Assistant number defaults apply. Config category. |
 
-:::caution[Check the nightlight mode after a change]
-The brightness write sends `enabled: true`, the new brightness, and the stored schedule with the schedule enabled. The code can therefore switch the nightlight to schedule mode. The integration does not verify this on hardware, so check **Nightlight Mode** after you change the brightness.
-:::
+The brightness write sends only the new brightness. It does not change the nightlight mode or its schedule.
 
 ## Selects
 

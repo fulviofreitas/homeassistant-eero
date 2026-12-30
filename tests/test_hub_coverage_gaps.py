@@ -5,6 +5,8 @@ backup-access-point / updates-fallback branches of fetch_daily().
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
 from eero.exceptions import (
@@ -122,7 +124,7 @@ async def test_snapshot_fetches_fast_and_daily_tiers_for_every_network() -> None
 def test_define_period_returns_a_window_for_every_known_period(period) -> None:
     hub = build_hub()
 
-    start, end, cadence = hub.define_period(period=period, timezone="UTC")
+    start, end, cadence = hub.define_period(period=period, tz=datetime.UTC)
 
     if period == "unknown":
         assert (start, end, cadence) == (None, None, None)
@@ -295,7 +297,7 @@ async def test_fetch_hourly_profiles_activity_is_keyed_per_profile_id() -> None:
         profiles=["p1", "p2"], activity={"profiles": ["adblock_day"]}
     )
 
-    activity = await hub.fetch_hourly(NETWORK_ID, {}, config)
+    activity = await hub.fetch_hourly(NETWORK_ID, {}, config, datetime.UTC)
 
     assert set(activity["profiles"]["adblock_day"].keys()) == {"p1", "p2"}
     assert any(
@@ -313,7 +315,7 @@ async def test_fetch_hourly_non_profile_resource_calls_update_activity_once() ->
     hub = build_hub(sdk=sdk)
     config = eero_api.EeroUpdateConfig(activity={"network": ["adblock_day"]})
 
-    activity = await hub.fetch_hourly(NETWORK_ID, {}, config)
+    activity = await hub.fetch_hourly(NETWORK_ID, {}, config, datetime.UTC)
 
     assert activity["network"]["adblock_day"] == [{"insight_type": "adblock", "sum": 1}]
 
@@ -359,7 +361,7 @@ async def test_an_empty_list_activity_stays_a_list() -> None:
     sdk = FakeSDK({"data_usage.get_data_usage": []})
     hub = build_hub(sdk=sdk)
 
-    series = await hub.update_activity("data_usage_day", NETWORK_ID, "network", "UTC")
+    series = await hub.update_activity("data_usage_day", NETWORK_ID, "network", "UTC", datetime.UTC)
 
     assert series == []
 

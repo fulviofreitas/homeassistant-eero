@@ -9,6 +9,7 @@ validation), fails here instead of on someone's network.
 
 from __future__ import annotations
 
+from datetime import UTC
 from datetime import time as dtime
 import json
 from typing import Any
@@ -213,6 +214,10 @@ WRITES = [
      ("PUT", "/2.2/eeros/E1/led", {"data": {"led_brightness": "40"}})),
     ("eero.nightlight_off", "eero", "async_set_nightlight_disabled", (),
      ("PUT", "/2.2/eeros/E1/nightlight/settings", {"json": {"enabled": False}})),
+    # Brightness alone: with enabled or a schedule beside it, the write would
+    # also turn the nightlight on and change its mode.
+    ("eero.nightlight_brightness", "eero", "async_set_nightlight_brightness_percentage", (40,),
+     ("PUT", "/2.2/eeros/E1/nightlight/settings", {"json": {"brightness_percentage": 40}})),
     ("eero.nightlight_on_time", "eero", "async_set_nightlight_schedule_on", (dtime(21, 30),),
      ("PUT", "/2.2/eeros/E1/nightlight/settings",
       {"json": {"enabled": True, "schedule": {"enabled": True, "on": "21:30", "off": "06:00"}}})),
@@ -414,7 +419,7 @@ async def test_activity_reads_use_query_parameters(
     """Activity windows travel as query parameters; a GET never carries a body."""
     session, hub, _models = wire
 
-    await hub.update_activity(activity, NETWORK_ID, resource, "UTC", profile_id)
+    await hub.update_activity(activity, NETWORK_ID, resource, "UTC", UTC, profile_id)
 
     [(method, sent_path, body)] = session.requests
     assert (method, sent_path) == ("GET", path)

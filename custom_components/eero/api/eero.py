@@ -479,15 +479,12 @@ class EeroDeviceBeacon(EeroDevice):
         await self._set_nightlight(enabled=True, schedule={"enabled": False})
 
     async def async_set_nightlight_brightness(self, value: int) -> None:
-        """Set nightlight brightness."""
-        await self._set_nightlight(
-            enabled=True,
-            brightness_percentage=value,
-            schedule={
-                "enabled": True,
-                "on": self.nightlight_schedule[0],
-                "off": self.nightlight_schedule[1],
-            },
+        """Set nightlight brightness, and leave its mode and schedule alone."""
+        await self.api.call(
+            self.api.sdk.eeros.set_nightlight_brightness(
+                self.network.known_id, self.known_id, value, parent=self.data
+            ),
+            name=f"{self.url}/nightlight",
         )
 
     async def async_set_nightlight_disabled(self) -> None:

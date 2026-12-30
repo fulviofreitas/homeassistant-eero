@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import tzinfo
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
@@ -421,7 +422,11 @@ class EeroHub:
     # -- hourly tier -----------------------------------------------------
 
     async def fetch_hourly(
-        self, network_id: str, network: dict[str, Any], config: EeroUpdateConfig
+        self,
+        network_id: str,
+        network: dict[str, Any],
+        config: EeroUpdateConfig,
+        tz: tzinfo,
     ) -> dict[str, Any]:
         """Insights and data usage series for the configured activity metrics.
 
@@ -429,7 +434,7 @@ class EeroHub:
         the same numbers again. Every request sends start, end and cadence as
         query parameters: the API rejects a GET that carries a body.
         """
-        return await hourly_tier.fetch_hourly(self, network_id, network, config)
+        return await hourly_tier.fetch_hourly(self, network_id, network, config, tz)
 
     async def update_activity(
         self,
@@ -437,11 +442,12 @@ class EeroHub:
         network_id: str,
         resource: str,
         timezone: str,
+        tz: tzinfo,
         profile_id: str | None = None,
     ) -> Any:
         """Fetch one activity series."""
         return await hourly_tier.update_activity(
-            self, activity, network_id, resource, timezone, profile_id
+            self, activity, network_id, resource, timezone, tz, profile_id
         )
 
     # -- daily tier ------------------------------------------------------
@@ -536,10 +542,10 @@ class EeroHub:
     # -- helpers ---------------------------------------------------------
 
     def define_period(
-        self, period: str, timezone: str
+        self, period: str, tz: tzinfo
     ) -> tuple[str | None, str | None, str | None]:
         """Return the (start, end, cadence) of the day, week or month so far."""
-        return hourly_tier.define_period(period, timezone)
+        return hourly_tier.define_period(period, tz)
 
     def redact(self, obj: Any) -> Any:
         """Return a copy of obj with every secret value replaced."""
