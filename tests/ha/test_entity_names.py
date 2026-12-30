@@ -210,7 +210,7 @@ async def test_network_entity_names_are_unchanged(hass, sdk_factory) -> None:
     )
 
 
-async def test_eero_and_port_entity_names(hass, sdk_factory) -> None:
+async def test_eero_and_port_entity_names(hass, sdk_factory, all_controls) -> None:
     """Eero entities get the network prefix; port entities name their port."""
     eero = {
         "url": "/2.2/eeros/e1",
