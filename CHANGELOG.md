@@ -11,6 +11,13 @@ This file covers two forks:
 
 ## Unreleased
 
+## [2.7.4](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.3...v2.7.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep nightlight, guest network and time zone handling safe ([#95](https://github.com/fulviofreitas/homeassistant-eero/issues/95)) ([0cf8e7e](https://github.com/fulviofreitas/homeassistant-eero/commit/0cf8e7e990f0161a6693948879b5b7d32266e2fa))
+
 ## [2.7.3](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.2...v2.7.3) (2026-12-28)
 
 

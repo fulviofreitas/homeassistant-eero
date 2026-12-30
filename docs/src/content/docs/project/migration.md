@@ -155,25 +155,43 @@ The CHANGELOG records no renamed entities in the 2.x releases. It states that En
 
 ## Moving from the upstream integrations
 
-This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home-assistant-eero), which is an audited fork of [schmittx/home-assistant-eero](https://github.com/schmittx/home-assistant-eero) taken at version 1.8.1. The sources describe that history, but they do not describe a migration path from either upstream integration. Their only statement about unique IDs concerns upgrading from the 1.9.x releases of this fork to 2.0.0: the unique IDs are unchanged, so entities, history, and automations carry over.
+This fork carries on [lpleva/home-assistant-eero](https://github.com/lpleva/home-assistant-eero), which is an audited fork of [schmittx/home-assistant-eero](https://github.com/schmittx/home-assistant-eero) taken at version 1.8.1. It keeps the same unique IDs and upgrades the existing setup when it first loads. If you replace only the files, your entities, history, and automations carry over.
 
-### Remove the other version first
+All three integrations use the domain `eero`, and Home Assistant can hold only one integration for each domain. Replace the version you have. Don't run two side by side.
 
-All three integrations use the domain `eero`, and Home Assistant can hold only one integration for each domain. While the `lpleva` or `schmittx` version is installed, the Marketplace refuses to install this one.
+Before you start, [create a backup](https://www.home-assistant.io/common-tasks/general/#backups), and check that your Home Assistant version is 2026.8.0 or later.
 
-:::caution[Deletes devices and entities]
-Removing the other version also deletes its devices and entities, so you can lose the names and areas you gave them. Before you start, [create a backup](https://www.home-assistant.io/common-tasks/general/#backups) and note the entity IDs that your automations and dashboards use.
+### With HACS, before Home Assistant 2026.11
+
+This way keeps your setup, so use it if you can. If you plan to update to Home Assistant 2026.11 or later, switch first and update afterward.
+
+:::caution[Keep the eero entry]
+Don't delete eero in **Settings** > **Devices & services**. That entry is what keeps your entities and history.
 :::
 
-On Home Assistant 2026.11 or later:
+1. In HACS, remove the `schmittx` or `lpleva` repository. This deletes only its files.
+2. Add this repository to HACS and download it. See [Installation](/installation/).
+3. Restart Home Assistant.
+
+A user [confirmed these steps](https://github.com/fulviofreitas/homeassistant-eero/issues/23) when moving from `schmittx` 1.8.1.
+
+If you copied the files by hand, keep the eero entry too. Replace the `custom_components/eero` folder with the one from this integration, and then restart Home Assistant.
+
+### With the Marketplace, on Home Assistant 2026.11 or later
+
+While the `schmittx` or `lpleva` version is installed, the Marketplace refuses to install this one. It also can't uninstall an integration that is still set up, so this way starts over.
+
+:::caution[Deletes devices and entities]
+These steps delete the eero devices and entities, so you can lose the names and areas you gave them. Note the entity IDs that your automations and dashboards use.
+:::
 
 1. Go to **Settings** > **Marketplace** and open the page of the eero integration you have installed.
 2. Open the menu (three dots), select **Uninstall**, and then select **Delete and uninstall**.
 3. Restart Home Assistant.
 4. [Install this integration](/installation/), and then [add it again](/getting-started/quick-start/).
 
-On an earlier version with HACS, or if you copied the files by hand, follow [Remove the integration](/installation/#remove-the-integration) for the version you have, and then continue from step 4.
-
 ### After the move
 
-If you move from an upstream integration, check your entities and automations after the first setup. The sources do not say which of their entity IDs match the ones this integration creates.
+- The QR-code image entities no longer exist. Update any automation or dashboard that used them.
+- The polling timeout is capped at 30 seconds. If you had a higher value, the settings form asks you to lower it.
+- If you started over, check that the entity IDs match the ones your automations and dashboards use.
