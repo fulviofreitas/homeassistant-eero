@@ -19,6 +19,7 @@ These limits come from the eero cloud API, the eero-api package, or the design o
 
 ## Writes
 
+- **Nightlight and port controls aren't available.** The integration leaves out the eero Beacon nightlight controls and the port action buttons until someone confirms them on real hardware. [Issue #97](https://github.com/fulviofreitas/homeassistant-eero/issues/97) explains how to help.
 - **DNS changes restart the mesh.** The **Local DNS Caching** switch and the `eero.set_custom_dns` action cause every eero to reboot a few minutes later. See [Set custom DNS](/guides/custom-dns/).
 - **Firmware updates are network-wide.** Installing from any eero's update entity updates every eero on the network. You can't choose a specific version. See [eero entities](/reference/entities/eero/).
 - **The guest password is write-only.** The integration never shows or logs it, but Home Assistant records the data of the `text.set_value` call that sets it, for example in automation traces. See [Control guest Wi-Fi](/guides/guest-wifi/).

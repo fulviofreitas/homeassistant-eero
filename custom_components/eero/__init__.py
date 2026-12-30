@@ -72,7 +72,7 @@ from .coordinator import EeroConfigEntry, EeroRuntime, async_remove_legacy_issue
 from .device_removal import can_remove_device
 from .entity import EeroEntity, EeroEntityDescription
 from .services import async_setup_services
-from .util import stored_setting
+from .util import is_untested_control, stored_setting
 
 __all__ = ["EeroEntity", "EeroEntityDescription"]
 
@@ -497,6 +497,21 @@ def _prune_registries(
             )
 
 
+@callback
+def _remove_untested_controls(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    """Remove the entities an earlier version created for held-back controls."""
+    entity_registry = er.async_get(hass)
+    for entity_entry in er.async_entries_for_config_entry(
+        entity_registry, config_entry.entry_id
+    ):
+        if is_untested_control(entity_entry.unique_id.rsplit("-", 1)[-1]):
+            _LOGGER.info(
+                "Removing %s: its control is not confirmed on real hardware",
+                entity_entry.entity_id,
+            )
+            entity_registry.async_remove(entity_entry.entity_id)
+
+
 def _warn_consider_home(
     runtime: EeroRuntime, conf_miscellaneous: dict[str, Any], conf_scan_interval: Any
 ) -> None:
@@ -548,6 +563,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: EeroConfigEntry) 
     conf_timeout = _request_timeout(config_entry)
 
     _prune_registries(hass, config_entry, conf_resources, conf_activity)
+    _remove_untested_controls(hass, config_entry)
 
     hub = EeroHub(
         session=async_get_clientsession(hass),

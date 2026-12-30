@@ -46,7 +46,7 @@ from .const import (
     TIER_FAST,
 )
 from .coordinator import EeroConfigEntry, EeroRuntime, EeroTierCoordinator
-from .util import client_allowed, resource_supports
+from .util import client_allowed, is_untested_control, resource_supports
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -151,6 +151,8 @@ def build_entities[EntityT: "EeroEntity[Any]"](
         activity = runtime.activity.get(network.known_id, {})
         for kind, resource in iter_resources(runtime, network, kinds):
             for description in descriptions:
+                if is_untested_control(description.key):
+                    continue
                 if description.premium_type and not (
                     daily_read and network.premium_enabled
                 ):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -24,6 +25,31 @@ def stored_setting(
 ) -> Any:
     """Return a setting of a config entry: its option, else its data, else the default."""
     return options.get(key, data.get(key, default))
+
+
+#: Controls whose writes nobody has confirmed on real hardware. No entity is
+#: created for them, and one left from an earlier version is removed. The code
+#: behind them stays: once a control is confirmed, take its key out of here.
+#: "port_action" stands for every port action button.
+#: https://github.com/fulviofreitas/homeassistant-eero/issues/97
+UNTESTED_CONTROLS: frozenset[str] = frozenset(
+    {
+        "nightlight_brightness_percentage",
+        "nightlight_mode",
+        "nightlight_schedule_off",
+        "nightlight_schedule_on",
+        "port_action",
+    }
+)
+
+_PORT_ACTION_KEY = re.compile(r"port_[^-]+_action_[a-z_]+")
+
+
+def is_untested_control(key: str) -> bool:
+    """Return True if the control with this description key is held back."""
+    if _PORT_ACTION_KEY.fullmatch(key):
+        key = "port_action"
+    return key in UNTESTED_CONTROLS
 
 
 def resource_supports(resource: object, key: str) -> bool:

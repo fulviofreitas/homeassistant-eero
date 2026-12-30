@@ -20,7 +20,7 @@ The integration builds entities only for the resources you select in the setup f
 - **Activity metric.** The entity is created only when you select its metric in the activity metrics step. Deselecting a metric deletes its entity the next time the integration sets up.
 - **Wireless only.** The Signal Strength sensor and the wireless attributes of the Connected binary sensor and the device tracker exist only for wireless clients.
 - **Profiles required.** The Profile select on a client exists only when at least one profile is selected on the network.
-- **Reported value.** Some entities are created only when the eero API reports a value for them. Examples are MLO mode, Power saving, 802.11r fast transition, the client Blocked switch, the profile Bedtime switch, and the two Beacon nightlight schedule times.
+- **Reported value.** Some entities are created only when the eero API reports a value for them. Examples are MLO mode, Power saving, 802.11r fast transition, the client Blocked switch, and the profile Bedtime switch.
 - **Bridge mode.** The WAN download and WAN upload sensors are not created on a network in bridge mode.
 
 Most other entities are created whenever the integration can read the property for the resource, even when the value is currently empty. Such an entity shows `unknown` until the API reports a value.
@@ -78,7 +78,6 @@ Each entity has a unique ID that does not change when you rename a device or cha
 | Eero, profile, client, or backup network entity | `NID-RID-<key>` |
 | Client or profile device tracker | `NID-RID-device_tracker` |
 | Eero port sensor | `NID-EEROID-port_<n>_<field>`, where `<field>` is `connection_status` or `negotiated_speed` |
-| Eero port action button | `NID-EEROID-port_<n>_action_<action>`, where `<action>` is the action name in lowercase |
 | WAN download and WAN upload sensors | `NID-wan_download`, `NID-wan_upload` |
 
 Unique IDs never contain your account login. They also stay the same when you change the account through **Reconfigure** > **Change account**, so the entities and their history carry over.
@@ -139,8 +138,8 @@ These are the maximum counts for each device type. Each entity's creation condit
 | Device | Page | Maximum entities |
 | --- | --- | --- |
 | Network | [Network](/reference/entities/network/) | 52: binary sensor 1, button 3, event 1, select 2, sensor 28, switch 15, text 2 |
-| eero gateway or extender | [eero gateway or extender](/reference/entities/eero/) | 8, plus up to 3 data usage sensors, 2 sensors for each port, and one button for each port action |
-| eero Beacon | [eero Beacon](/reference/entities/beacon/) | 12 base entities (the 8 eero entities and 4 nightlight entities), plus up to 3 data usage sensors, 2 sensors for each port, and one button for each port action |
+| eero gateway or extender | [eero gateway or extender](/reference/entities/eero/) | 8, plus up to 3 data usage sensors, and 2 sensors for each port |
+| eero Beacon | [eero Beacon](/reference/entities/beacon/) | The same as an eero gateway or extender |
 | Profile | [Profile](/reference/entities/profile/) | 34: device tracker 1, binary sensor 2, sensor 14, switch 13, time 4 |
 | Client device, wired | [Client device](/reference/entities/client/) | 24: device tracker 1, binary sensor 1, sensor 16, switch 3, select 2, text 1 |
 | Client device, wireless | [Client device](/reference/entities/client/) | 25: the wired entities plus Signal Strength |

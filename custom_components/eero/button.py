@@ -24,6 +24,7 @@ from .entity import (
     async_setup_platform_entities,
     async_setup_port_entities,
 )
+from .util import is_untested_control
 
 if TYPE_CHECKING:
     # Moved to .const in Home Assistant 2026.10; still defined in the package
@@ -79,6 +80,8 @@ async def async_setup_entry(
         (KIND_NETWORK, KIND_EEROS,),
         async_add_entities,
     )
+    if is_untested_control("port_action"):
+        return
     async_setup_port_entities(
         config_entry,
         lambda runtime, network_id, eero_id, port: [

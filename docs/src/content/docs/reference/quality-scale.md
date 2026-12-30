@@ -79,7 +79,7 @@ The file records 97 percent line coverage for the integration's tests, measured 
 | dynamic-devices | done | Clients and profiles added after setup get entities without a reload, within the client filter. |
 | entity-category | done | Entities use the diagnostic and config categories. See [Entities overview](/reference/entities/overview/#entity-categories). |
 | entity-device-class | done | Entities set device classes where the API data fits one. |
-| entity-disabled-by-default | done | The port action buttons and the WAN sensors are disabled by default. |
+| entity-disabled-by-default | done | The WAN sensors are disabled by default. |
 | entity-translations | done | Entity names, states, and attributes come from translations, and pt-BR is included. See [Translations](/project/translations/). |
 | exception-translations | done | Action errors and coordinator failures use translated messages. |
 | icon-translations | done | Icons come from the integration's icon file, keyed by translation key. |

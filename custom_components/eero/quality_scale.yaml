@@ -216,10 +216,11 @@ rules:
   entity-disabled-by-default:
     status: done
     comment: >-
-      The port action buttons (EeroPortButtonEntity in button.py) are
-      disruptive and set entity_registry_enabled_default to False, as do the
-      WAN download and WAN upload sensors (two extra requests per minute per
-      network while enabled).
+      The WAN download and WAN upload sensors set
+      entity_registry_enabled_default to False (two extra requests per minute
+      per network while enabled). So do the port action buttons
+      (EeroPortButtonEntity in button.py), which are not created at all until
+      someone confirms them on real hardware (UNTESTED_CONTROLS in util.py).
   entity-translations:
     status: done
     comment: >-

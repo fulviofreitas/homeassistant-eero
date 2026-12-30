@@ -49,7 +49,7 @@ Check these causes in order:
 1. The entity needs eero Plus, and the network does not have it.
 2. The entity is an activity metric, and you did not select that metric in the activity metrics step.
 3. The entity is a wireless-only item, such as Signal Strength, and the client is wired.
-4. The entity depends on a value the eero API does not report. Examples are MLO mode, Power saving, 802.11r fast transition, and the nightlight schedule times on a Beacon.
+4. The entity depends on a value the eero API does not report. Examples are MLO mode, Power saving, and 802.11r fast transition.
 5. The client filter excludes the device. With the include filter, only selected clients get entities.
 6. The network is in bridge mode, which means the WAN sensors are not created.
 

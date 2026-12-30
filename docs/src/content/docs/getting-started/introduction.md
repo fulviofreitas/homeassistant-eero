@@ -26,7 +26,7 @@ For the complete list of entities, see the [entity reference](/reference/entitie
 The integration talks to the eero cloud, not to the hardware, so it works with any eero mesh network on an eero account:
 
 - **eero and eero Pro units**, gateways and extenders of any generation, appear as eero devices.
-- **eero Beacon units** also get their nightlight controls: mode, brightness, and schedule.
+- **eero Beacon units** appear as eero devices too. Their nightlight controls are [not available yet](/reference/entities/beacon/#nightlight-controls).
 - **eero Plus** features need an eero Plus subscription on the network. These include content filters, ad blocking, advanced security, dynamic DNS, backup networks, backup internet, and most activity metrics. Without the subscription, the dependent entities are not created, and a Repairs issue can name the feature that needs it.
 
 Several networks on one account are supported, and so are several accounts. Each account is one config entry.

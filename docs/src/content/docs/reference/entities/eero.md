@@ -1,11 +1,11 @@
 ---
 title: eero gateway or extender entities
-description: Every entity the integration creates for a selected eero gateway or extender, including per-port sensors, the disabled-by-default port action buttons, firmware update behavior, and which writes restart the whole mesh.
+description: Every entity the integration creates for a selected eero gateway or extender, including per-port sensors, firmware update behavior, and which writes restart the whole mesh.
 ---
 
 Each selected eero gets a device. With the network name prefix option on, the device is named after the network and the eero's location, for example `Home Office` for an eero named `Office` on the network `Home`. Entity IDs follow the pattern `<platform>.home_office_<entity name>`, so the Status Light is `light.home_office_status_light`.
 
-A standard eero has 8 entities. Activity metrics, per-port entities, and port action buttons add more. The eero Beacon page covers the extra entities on a Beacon, which also has everything on this page. See [Entities overview](/reference/entities/overview/) for the gates, the naming options, and the tag legend.
+A standard eero has 8 entities. Activity metrics and port sensors add more. An eero Beacon has the same entities. See [Entities overview](/reference/entities/overview/) for the gates, the naming options, and the tag legend.
 
 - **Tiers.** The fast tier is the polling interval. The hourly tier reads activity metrics. The daily tier reads port connections and firmware target versions.
 - **Categories.** Sensors and port sensors are `diagnostic`. The light, button, and update entities are `config`.
@@ -28,25 +28,11 @@ Pressing **Reboot** restarts only this eero, not the whole mesh. Clients connect
 
 ### Port action buttons
 
-Port action buttons are created for each action that a port offers in the eero API. Each button runs an action on one port, then requests a refresh of the daily tier. The buttons are <span class="api-tag api-tag--disabled">disabled by default</span> and use the `config` category, because the actions are disruptive. An action can cut power to a port, disable its data or Power over Ethernet, or disable the port itself.
-
-:::caution[Disruptive]
-Port action buttons change the port immediately. Enable one only when you know what the action does to the devices on that port. The integration never enables them for you.
+:::note[Not available since 3.0.0]
+The integration does not create buttons that turn a port, its data, its Power over Ethernet, or its security on or off, or that restart its power. Nobody has confirmed on real hardware what these actions do. When you upgrade to 3.0.0, the buttons from earlier versions are removed. The port sensors stay.
 :::
 
-| Entity name | Entity ID for port 1 | Action sent | Icon |
-| --- | --- | --- | --- |
-| Enable port {port_number} data | `button.home_office_enable_port_1_data` | `ENABLE_DATA` | `mdi:ethernet` |
-| Disable port {port_number} data | `button.home_office_disable_port_1_data` | `DISABLE_DATA` | `mdi:ethernet-off` |
-| Enable port {port_number} PoE | `button.home_office_enable_port_1_poe` | `ENABLE_POE` | `mdi:power-plug` |
-| Disable port {port_number} PoE | `button.home_office_disable_port_1_poe` | `DISABLE_POE` | `mdi:power-plug-off` |
-| Enable port {port_number} | `button.home_office_enable_port_1` | `ENABLE_PORT` | `mdi:ethernet` |
-| Disable port {port_number} | `button.home_office_disable_port_1` | `DISABLE_PORT` | `mdi:ethernet-off` |
-| Restart port {port_number} power | `button.home_office_restart_port_1_power` | `RESTART_POWER` | `mdi:restart` |
-| Enable port {port_number} security | `button.home_office_enable_port_1_security` | `ENABLE_PORT_SECURITY` | `mdi:shield-lock` |
-| Disable port {port_number} security | `button.home_office_disable_port_1_security` | `DISABLE_PORT_SECURITY` | `mdi:shield-off` |
-
-The port number replaces `{port_number}`. A port gets only the buttons for the actions it offers. Each button's unique ID is `NID-EEROID-port_<n>_action_<action>` in lowercase.
+If you have an eero with PoE ports, you can help bring them back. [Issue #97](https://github.com/fulviofreitas/homeassistant-eero/issues/97) has a short test that needs no code.
 
 ## Sensors
 
