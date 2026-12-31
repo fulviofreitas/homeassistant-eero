@@ -8,7 +8,7 @@
 #   pip install -r requirements_test_ha.txt \
 #     "$(python3 .github/scripts/ha_test_versions.py newest)"
 mypy==2.4.0
-eero-api==8.5.3
+eero-api==8.5.6
 # Not a dependency of this integration: the test package's fixtures patch
 # habluetooth.util.recover_adapter, which habluetooth 10.0.0 (2026-12-20)
 # removed, so every tests/ha test errors at setup with 10.x. Nothing pins it
