@@ -20,7 +20,7 @@ This file covers two forks:
 
 ### Features
 
-* keep only controls tested on real hardware ([#98](https://github.com/fulviofreitas/homeassistant-eero/issues/98)) ([3aa98a9](https://github.com/fulviofreitas/homeassistant-eero/commit/3aa98a93c07dfe5b9517c2fb1cb49d04ea0028cd))
+* hold back the nightlight and port controls, and make MLO mode safer ([#98](https://github.com/fulviofreitas/homeassistant-eero/issues/98)) ([3aa98a9](https://github.com/fulviofreitas/homeassistant-eero/commit/3aa98a93c07dfe5b9517c2fb1cb49d04ea0028cd))
 
 ## [2.7.4](https://github.com/fulviofreitas/homeassistant-eero/compare/v2.7.3...v2.7.4) (2026-12-30)
 
